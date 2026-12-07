@@ -1,23 +1,23 @@
 {
   "aliases": {
     "dam": {
-      "label": "시간조각",
+      "label": "chiến viên đa",
       "itemIds": ["4020009"]
     },
     "lech": {
-      "label": "투구민첩성주문서",
+      "label": "lếch đầu bếch",
       "itemIds": ["2040029", "2040031"]
     },
     "locloc": {
-      "label": "귀장식행운주문서",
+      "label": "lắc đầu bắc premium",
       "itemIds": ["2040321", "2040323", "2040319"]
     },
     "loc": {
-      "label": "단검공격력주문서",
+      "label": "lắc đầu bắc",
       "itemIds": ["2043301", "2043302", "2043300"]
     },
     "hong": {
-      "label": "행운의크리스탈원석",
+      "label": "bink sờ ton",
       "itemIds": ["4004003"]
     }
   },
