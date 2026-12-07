@@ -1,0 +1,15 @@
+{
+  "name": "mapleland-price-bot",
+  "version": "1.0.0",
+  "description": "Realtime Telegram price checker bot for ItemChart, Mashop, and Gamebit (MapleLand)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test:scrapers": "node src/test-scrapers.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "grammy": "^1.35.0"
+  }
+}
