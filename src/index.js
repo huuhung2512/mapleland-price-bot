@@ -115,37 +115,37 @@ function buildSnapshotKey(data) {
 }
 
 const HELP_TEXT = [
-  `🤖 <b>Bot Check Giá MapleLand Realtime</b>`,
+  `📊 <b>Realtime Price Monitor</b>`,
   ``,
-  `<b>Lệnh nhanh (gõ có hoặc không có dấu / đều được):</b>`,
-  `• <code>dam</code> — 시간조각 (Thời Gian Phiến)`,
-  `• <code>lech</code> — 투구민첩성주문서 (Scroll Nón DEX)`,
-  `• <code>locloc</code> — 귀장식행운주문서 (Scroll Bông Tai LUK)`,
-  `• <code>loc</code> — 단검공격력주문서 (Scroll Dao Găm ATK)`,
-  `• <code>hong</code> — 행운의크리스탈원석 (Tinh Thạch LUK)`,
-  `• <code>soso</code> — Giá 1 triệu oo → VNĐ (gamebit.co.kr)`,
+  `<b>Lệnh nhanh (có hoặc không có dấu /):</b>`,
+  `• <code>dam</code> — 시간조각`,
+  `• <code>lech</code> — 투구민첩성주문서`,
+  `• <code>locloc</code> — 귀장식행운주문서`,
+  `• <code>loc</code> — 단검공격력주문서`,
+  `• <code>hong</code> — 행운의크리스탈원석`,
+  `• <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ`,
   ``,
-  `<b>Lệnh tổng hợp &amp; Map:</b>`,
-  `• /check (hoặc /gia) — Check giá realtime cả 3 trang`,
-  `• /map [tên map] — Check giá map trung bình (mặc định: <code>시간의 신전: 추억의 길1</code>)`,
+  `<b>Lệnh tổng hợp &amp; Khu vực:</b>`,
+  `• /check (hoặc /gia) — Báo giá tổng hợp realtime`,
+  `• /map [tên] — Chỉ số trung bình khu vực`,
   ``,
-  `<b>Quản lý Item trên ItemChart:</b>`,
-  `• /items — Xem danh sách item đang theo dõi`,
-  `• /additem &lt;ID hoặc link&gt; — Thêm item`,
-  `• /removeitem &lt;ID&gt; — Xóa item khỏi danh sách`,
+  `<b>Quản lý danh mục:</b>`,
+  `• /items — Xem danh sách mã đang theo dõi`,
+  `• /additem &lt;ID&gt; — Thêm mã theo dõi`,
+  `• /removeitem &lt;ID&gt; — Xóa mã khỏi danh sách`,
   ``,
-  `<b>Theo dõi tự động (Realtime Watch):</b>`,
-  `• /watch on [giây] — Bật tự động báo khi giá thay đổi (mặc định 60s)`,
+  `<b>Theo dõi tự động:</b>`,
+  `• /watch on [giây] — Bật tự động báo khi có biến động (mặc định 60s)`,
   `• /watch off — Tắt tự động báo`,
-  `• /status — Xem cấu hình &amp; trạng thái hiện tại`
+  `• /status — Xem cấu hình &amp; trạng thái`
 ].join('\n');
 
 async function replyMesoPrice(ctx) {
   try {
     const g = await getMesoCached();
     const msg = [
-      `💰 <b>Giá oo MapleLand (soso)</b>`,
-      `• 100M oo (1억): <b>${formatNumber(g.pricePer100MKrw)} KRW</b>${formatPercent(g.changeRate)}`,
+      `💱 <b>Quy đổi tỷ giá (soso)</b>`,
+      `• Mốc 100M oo: <b>${formatNumber(g.pricePer100MKrw)} KRW</b>${formatPercent(g.changeRate)}`,
       `• <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b> (${g.pricePer1MKrw.toFixed(2)} KRW)`,
       `• <i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`
     ].join('\n');
@@ -158,20 +158,20 @@ async function replyMesoPrice(ctx) {
 async function replyAliasPrice(ctx, aliasKey) {
   const entry = config.aliases?.[aliasKey];
   if (!entry || !entry.itemIds?.length) {
-    return ctx.reply(`❌ Chưa cấu hình item cho lệnh <code>${escapeHtml(aliasKey)}</code>.`, { parse_mode: 'HTML' });
+    return ctx.reply(`❌ Chưa cấu hình dữ liệu cho lệnh <code>${escapeHtml(aliasKey)}</code>.`, { parse_mode: 'HTML' });
   }
   const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id)));
-  const lines = [`🛒 <b>${escapeHtml(aliasKey)}</b> — ${escapeHtml(entry.label)}`];
+  const lines = [`📦 <b>${escapeHtml(aliasKey)}</b> — ${escapeHtml(entry.label)}`];
   for (let i = 0; i < results.length; i++) {
     const res = results[i];
     const id = entry.itemIds[i];
     if (res.status === 'fulfilled') {
       const it = res.value;
       lines.push(
-        `• <a href="${escapeHtml(it.url)}">${escapeHtml(it.name)}</a>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
+        `• <b>${escapeHtml(it.name)}</b>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
       );
     } else {
-      lines.push(`• ID <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi tải dữ liệu')}`);
+      lines.push(`• Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi tải dữ liệu')}`);
     }
   }
   await ctx.reply(lines.join('\n'), {
@@ -213,8 +213,8 @@ bot.command('map', async ctx => {
   try {
     const m = await getMapCached(targetMap);
     const msg = [
-      `🗺 <b>Giá Map Trung Bình (mashop.kr)</b>`,
-      `• Map: <b>${escapeHtml(m.mapName)}</b>`,
+      `📍 <b>Chỉ số khu vực</b>`,
+      `• Khu vực: <b>${escapeHtml(m.mapName)}</b>`,
       `• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(m.latestTime)})`,
       `• Trung bình ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`
     ].join('\n');
@@ -230,9 +230,9 @@ bot.command('items', async ctx => {
       parse_mode: 'HTML'
     });
   }
-  const lines = ['📋 <b>Danh sách Item đang theo dõi:</b>'];
+  const lines = ['📋 <b>Danh sách mã đang theo dõi:</b>'];
   for (const id of config.itemIds) {
-    lines.push(`• <code>${escapeHtml(id)}</code> — https://itemchart.net/mapleland/catalog/items/${escapeHtml(id)}`);
+    lines.push(`• <code>${escapeHtml(id)}</code>`);
   }
   await ctx.reply(lines.join('\n'), {
     parse_mode: 'HTML',
@@ -406,24 +406,24 @@ const port = Number(process.env.PORT || 3000);
 http
   .createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('OK - MapleLand Price Bot is running');
+    res.end('OK - Realtime Price Monitor is running');
   })
   .listen(port, () => {
     console.log(`🌐 Health check server listening on port ${port}`);
   });
 
-console.log('🚀 MapleLand Price Bot đang khởi động...');
+console.log('🚀 Realtime Price Monitor Bot đang khởi động...');
 bot.api
   .setMyCommands([
-    { command: 'check', description: 'Check giá realtime cả 3 trang' },
-    { command: 'dam', description: '시간조각 (Thời Gian Phiến)' },
-    { command: 'lech', description: '투구민첩성주문서 (Scroll Nón DEX)' },
-    { command: 'locloc', description: '귀장식행운주문서 (Scroll Bông Tai LUK)' },
-    { command: 'loc', description: '단검공격력주문서 (Scroll Dao Găm ATK)' },
-    { command: 'hong', description: '행운의크리스탈원석 (Tinh Thạch LUK)' },
-    { command: 'soso', description: 'Giá 1,000,000 oo → VNĐ' },
-    { command: 'map', description: 'Giá map trung bình (mashop.kr)' },
-    { command: 'watch', description: 'Bật/tắt tự động báo giá (/watch on 60)' },
+    { command: 'check', description: 'Báo giá tổng hợp realtime' },
+    { command: 'dam', description: '시간조각' },
+    { command: 'lech', description: '투구민첩성주문서' },
+    { command: 'locloc', description: '귀장식행운주문서' },
+    { command: 'loc', description: '단검공격력주문서' },
+    { command: 'hong', description: '행운의크리스탈원석' },
+    { command: 'soso', description: 'Quy đổi 1,000,000 oo → VNĐ' },
+    { command: 'map', description: 'Chỉ số trung bình khu vực' },
+    { command: 'watch', description: 'Bật/tắt tự động báo giá' },
     { command: 'help', description: 'Hướng dẫn sử dụng' }
   ])
   .catch(err => console.error('setMyCommands error:', err.message));
