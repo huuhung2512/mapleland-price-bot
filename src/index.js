@@ -86,14 +86,16 @@ function getItemAliasMap() {
  */
 async function fetchAllPrices(overrideMapName) {
   const targetMap = overrideMapName || config.mapName;
+  const mapDisplayName = overrideMapName ? overrideMapName : config.mapDisplayName || targetMap;
   const aliasMap = getItemAliasMap();
   const itemPromises = config.itemIds.map(async id => {
     const alias = aliasMap.get(id) || null;
+    const displayName = config.itemLabels?.[id] || null;
     try {
       const value = await getItemCached(id);
-      return { status: 'fulfilled', id, alias, value };
+      return { status: 'fulfilled', id, alias, displayName, value };
     } catch (reason) {
-      return { status: 'rejected', id, alias, reason };
+      return { status: 'rejected', id, alias, displayName, reason };
     }
   });
 
@@ -102,7 +104,7 @@ async function fetchAllPrices(overrideMapName) {
     Promise.allSettled([getMapCached(targetMap), getMesoCached()])
   ]);
 
-  return { itemResults, mapResult, mesoResult, mapName: targetMap };
+  return { itemResults, mapResult, mesoResult, mapName: targetMap, mapDisplayName };
 }
 
 function buildSnapshotKey(data) {
@@ -167,8 +169,9 @@ async function replyAliasPrice(ctx, aliasKey) {
     const id = entry.itemIds[i];
     if (res.status === 'fulfilled') {
       const it = res.value;
+      const label = config.itemLabels?.[id] || it.name;
       lines.push(
-        `• <b>${escapeHtml(it.name)}</b>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
+        `• <b>${escapeHtml(label)}</b>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
       );
     } else {
       lines.push(`• Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi tải dữ liệu')}`);
@@ -210,11 +213,12 @@ for (const aliasKey of ['dam', 'lech', 'locloc', 'loc', 'hong']) {
 bot.command('map', async ctx => {
   const arg = ctx.match?.trim();
   const targetMap = arg || config.mapName;
+  const shownMap = arg ? arg : config.mapDisplayName || targetMap;
   try {
     const m = await getMapCached(targetMap);
     const msg = [
       `📍 <b>Chỉ số khu vực</b>`,
-      `• Khu vực: <b>${escapeHtml(m.mapName)}</b>`,
+      `• Khu vực: <b>${escapeHtml(arg ? m.mapName : shownMap)}</b>`,
       `• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(m.latestTime)})`,
       `• Trung bình ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`
     ].join('\n');
@@ -381,7 +385,7 @@ bot.command('status', async ctx => {
     `⚙️ <b>Trạng thái Bot</b>`,
     `• Chat ID hiện tại: <code>${ctx.chat.id}</code>`,
     `• Theo dõi tự động: <b>${config.watch.enabled ? 'BẬT' : 'TẮT'}</b> (${config.watch.intervalSeconds}s/lần)`,
-    `• Map mặc định: <b>${escapeHtml(config.mapName)}</b>`,
+    `• Khu vực mặc định: <b>${escapeHtml(config.mapDisplayName || config.mapName)}</b>`,
     `• Số item theo dõi: <b>${config.itemIds.length}</b>`
   ];
   await ctx.reply(statusLines.join('\n'), { parse_mode: 'HTML' });

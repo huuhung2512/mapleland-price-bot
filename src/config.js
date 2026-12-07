@@ -7,8 +7,10 @@ const CONFIG_PATH = path.resolve(__dirname, '../config.json');
 
 const DEFAULT_CONFIG = {
   aliases: {},
+  itemLabels: {},
   itemIds: [],
   mapName: '시간의 신전: 추억의 길1',
+  mapDisplayName: 'Khu vực 1',
   watch: {
     enabled: false,
     intervalSeconds: 60,

@@ -16,11 +16,12 @@ async function main() {
   console.log(`Testing ${config.itemIds.length} configured items + Mashop + Gamebit...\n`);
   const itemPromises = config.itemIds.map(async id => {
     const alias = aliasMap.get(id) || null;
+    const displayName = config.itemLabels?.[id] || null;
     try {
       const value = await fetchItemChartPrice(id);
-      return { status: 'fulfilled', id, alias, value };
+      return { status: 'fulfilled', id, alias, displayName, value };
     } catch (reason) {
-      return { status: 'rejected', id, alias, reason };
+      return { status: 'rejected', id, alias, displayName, reason };
     }
   });
 
@@ -33,7 +34,8 @@ async function main() {
     itemResults,
     mapResult,
     mesoResult,
-    mapName: config.mapName
+    mapName: config.mapName,
+    mapDisplayName: config.mapDisplayName
   });
   console.log(report);
 }
