@@ -10,7 +10,7 @@ const DEFAULT_CONFIG = {
   itemLabels: {},
   itemIds: [],
   mapName: '시간의 신전: 추억의 길1',
-  mapDisplayName: 'Khu vực 1',
+  mapDisplayName: 'chợ lớn',
   watch: {
     enabled: false,
     intervalSeconds: 60,
