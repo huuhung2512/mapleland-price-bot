@@ -1,4 +1,5 @@
 import { loadConfig } from '../src/config.js';
+import { redisCmd } from '../src/redis.js';
 import { fetchItemChartPrice } from '../src/scrapers/itemchart.js';
 import { fetchMashopMapPrice } from '../src/scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from '../src/scrapers/gamebit.js';
@@ -61,13 +62,25 @@ export default async function handler(req, res) {
     }
   });
 
-  const [items, [mapRes, mesoRes]] = await Promise.all([
+  const [items, [mapRes, mesoRes], settingsRaw] = await Promise.all([
     Promise.all(itemPromises),
-    Promise.allSettled([fetchMashopMapPrice(config.mapName), fetchGamebitMesoPrice()])
+    Promise.allSettled([fetchMashopMapPrice(config.mapName), fetchGamebitMesoPrice()]),
+    redisCmd('GET', 'mpl:settings').catch(() => null)
   ]);
+
+  let customRate1MVnd = null;
+  if (settingsRaw) {
+    try {
+      const s = JSON.parse(settingsRaw);
+      if (typeof s.customRate1MVnd === 'number' && s.customRate1MVnd > 0) {
+        customRate1MVnd = s.customRate1MVnd;
+      }
+    } catch {}
+  }
 
   const payload = {
     updatedAt: new Date().toISOString(),
+    customRate1MVnd,
     items,
     area:
       mapRes.status === 'fulfilled'

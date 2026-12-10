@@ -619,6 +619,7 @@
         <div>
           <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);">TOTAL DAILY INCOME</div>
           <div style="font-family:var(--mono);font-size:14px;font-weight:700;" id="dayTotalOo">0 oo</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px;" id="appliedRateHint"></div>
         </div>
         <div class="vnd" id="dayTotalVnd">≈ 0 VNĐ</div>
       </div>
@@ -687,6 +688,23 @@
 
   <!-- TAB 3: ADMIN MONITOR (OWNER ONLY) -->
   <div class="tab-pane" id="paneAdmin">
+    <div class="section-title">
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>
+        GIÁ RIÊNG 1M OO -> VNĐ
+      </span>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <div id="adminRateStatus" style="font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:8px;">
+        Đang áp dụng: <b style="color:var(--neon);">Theo giá thị trường</b>
+      </div>
+      <div class="form-row">
+        <input type="number" id="adminCustomRateInput" style="flex:1;" placeholder="VD: 30000 (VNĐ / 1M oo)" min="1000" />
+        <button class="secondary-btn" style="border-color:var(--border-hi);color:var(--neon);" onclick="saveAdminCustomRate()">LƯU GIÁ</button>
+      </div>
+      <button class="secondary-btn" style="width:100%;justify-content:center;" onclick="resetAdminCustomRate()">DÙNG LẠI GIÁ THỊ TRƯỜNG</button>
+    </div>
+
     <div class="section-title">
       <span class="section-label">
         <svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -866,6 +884,54 @@
         .join('');
     }
 
+    function renderAdminRateBox(customRate) {
+      const statusEl = document.getElementById('adminRateStatus');
+      const inputEl = document.getElementById('adminCustomRateInput');
+      if (customRate && customRate > 0) {
+        statusEl.innerHTML = `Đang áp dụng: <b style="color:var(--neon);">${fmtNum(customRate)} VNĐ / 1M oo</b> (Giá riêng)`;
+        if (document.activeElement !== inputEl) inputEl.value = customRate;
+      } else {
+        const mkt = latestMarketData?.fx?.ok ? fmtNum(latestMarketData.fx.pricePer1MVnd) : '—';
+        statusEl.innerHTML = `Đang áp dụng: <b style="color:var(--cyan);">Giá thị trường (${mkt} VNĐ / 1M oo)</b>`;
+        if (document.activeElement !== inputEl) inputEl.value = '';
+      }
+    }
+
+    async function saveAdminCustomRate() {
+      const val = Number(document.getElementById('adminCustomRateInput').value);
+      if (!Number.isFinite(val) || val < 1000) {
+        alert('Nhập giá VNĐ hợp lệ (>= 1000)');
+        return;
+      }
+      await updateAdminRateOnServer(Math.round(val));
+    }
+
+    async function resetAdminCustomRate() {
+      await updateAdminRateOnServer(null);
+    }
+
+    async function updateAdminRateOnServer(rate) {
+      if (!tg?.initData) return;
+      try {
+        const res = await fetch('/api/admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Telegram-Init-Data': tg.initData
+          },
+          body: JSON.stringify({ customRate1MVnd: rate })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (latestMarketData) latestMarketData.customRate1MVnd = data.customRate1MVnd;
+        renderAdminRateBox(data.customRate1MVnd);
+        renderKpi();
+        await loadPrices(true);
+      } catch (err) {
+        alert('Lỗi lưu giá: ' + err.message);
+      }
+    }
+
     async function loadAdminUsers() {
       if (!tg?.initData) return;
       document.getElementById('adminSummary').textContent = '[ syncing users... ]';
@@ -876,6 +942,8 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         adminUsersCache = data.users || [];
+        if (latestMarketData) latestMarketData.customRate1MVnd = data.customRate1MVnd ?? null;
+        renderAdminRateBox(data.customRate1MVnd ?? null);
         renderAdminUsers(adminUsersCache);
       } catch (err) {
         document.getElementById('adminSummary').innerHTML = `<span class="error-text">ERR: ${esc(err.message)}</span>`;
@@ -955,8 +1023,15 @@
         .replace(/>/g, '&gt;');
     }
 
+    function getEffectiveRate1MVnd() {
+      if (latestMarketData?.customRate1MVnd && latestMarketData.customRate1MVnd > 0) {
+        return latestMarketData.customRate1MVnd;
+      }
+      return latestMarketData?.fx?.ok ? latestMarketData.fx.pricePer1MVnd : 0;
+    }
+
     function ooToVnd(oo) {
-      const ratePer1M = latestMarketData?.fx?.ok ? latestMarketData.fx.pricePer1MVnd : 0;
+      const ratePer1M = getEffectiveRate1MVnd();
       return Math.round((oo / 1_000_000) * ratePer1M);
     }
 
@@ -1264,6 +1339,14 @@
       document.getElementById('dayItemsVnd').textContent = `≈ ${fmtNum(ooToVnd(dayItems))} VNĐ`;
       document.getElementById('dayTotalOo').textContent = `${fmtNum(dayTotal)} oo`;
       document.getElementById('dayTotalVnd').textContent = `≈ ${fmtNum(ooToVnd(dayTotal))} VNĐ`;
+      const rateHintEl = document.getElementById('appliedRateHint');
+      if (rateHintEl) {
+        const r = getEffectiveRate1MVnd();
+        const isCustom = Boolean(latestMarketData?.customRate1MVnd);
+        rateHintEl.textContent = r
+          ? `Rate: ${fmtNum(r)} VNĐ/1M (${isCustom ? 'Admin' : 'Thị trường'})`
+          : '';
+      }
 
       const listEl = document.getElementById('entryList');
       if (dayEntries.length === 0) {
