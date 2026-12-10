@@ -632,19 +632,21 @@
       </div>
 
       <div id="formMeso">
-        <div class="quick-chips">
-          <button class="chip-btn" onclick="addQuickMeso(1000000)">+1M</button>
-          <button class="chip-btn" onclick="addQuickMeso(5000000)">+5M</button>
-          <button class="chip-btn" onclick="addQuickMeso(10000000)">+10M</button>
-          <button class="chip-btn" onclick="addQuickMeso(20000000)">+20M</button>
+        <div id="lastBalanceBanner" style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;">
+          Mốc gần nhất: <b style="color:var(--cyan);" id="lastBalanceText">Chưa có mốc</b>
         </div>
         <div class="form-row">
-          <input type="number" id="mesoAmount" class="full-w" placeholder="Số oo (VD: 8500000)" min="1" />
+          <input type="number" id="mesoBalance" class="full-w" placeholder="Nhập số dư oo hiện tại (VD: 2249540)" min="0" oninput="updateBalancePreview()" />
         </div>
+        <div id="balancePreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-bottom:8px;min-height:16px;"></div>
+        <label style="display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;cursor:pointer;">
+          <input type="checkbox" id="isBaselineCheck" onchange="updateBalancePreview()" style="width:auto;padding:0;" />
+          <span>Đặt làm mốc ban đầu / reset mốc (tính +0 oo)</span>
+        </label>
         <div class="form-row">
-          <input type="text" id="mesoNote" class="full-w" placeholder="Ghi chú (VD: cày tối, party...)" />
+          <input type="text" id="mesoNote" class="full-w" placeholder="Ghi chú (VD: xong ca sáng, tối...)" />
         </div>
-        <button class="primary-btn" onclick="submitMesoEntry()">[ + ] LƯU KHOẢN OO</button>
+        <button class="primary-btn" onclick="submitMesoEntry()">[ + ] CẬP NHẬT SỐ DƯ</button>
       </div>
 
       <div id="formItem" style="display:none;">
@@ -965,9 +967,49 @@
       renderKpi();
     }
 
-    function addQuickMeso(val) {
-      const el = document.getElementById('mesoAmount');
-      el.value = Number(el.value || 0) + val;
+    function getLatestBalanceEntry(store) {
+      const mesoList = store.entries.filter(e => e.type === 'meso' && typeof e.balance === 'number');
+      if (mesoList.length === 0) return null;
+      return mesoList[mesoList.length - 1];
+    }
+
+    function updateBalancePreview() {
+      const store = loadStore();
+      const prev = getLatestBalanceEntry(store);
+      const lastEl = document.getElementById('lastBalanceText');
+      const prevEl = document.getElementById('balancePreview');
+      const isBase = document.getElementById('isBaselineCheck').checked;
+      const rawVal = document.getElementById('mesoBalance').value;
+
+      if (prev) {
+        lastEl.textContent = `${fmtNum(prev.balance)} oo (${prev.date})`;
+      } else {
+        lastEl.textContent = 'Chưa có mốc';
+      }
+
+      if (rawVal === '') {
+        prevEl.textContent = '';
+        return;
+      }
+
+      const bal = Number(rawVal);
+      if (!Number.isFinite(bal) || bal < 0) {
+        prevEl.textContent = '';
+        return;
+      }
+
+      if (isBase || !prev) {
+        prevEl.style.color = 'var(--cyan)';
+        prevEl.textContent = isBase
+          ? `Đặt mốc mới: ${fmtNum(bal)} oo (+0 oo KPI)`
+          : `Chưa có mốc trước -> tính +${fmtNum(bal)} oo (hoặc tick "Đặt làm mốc ban đầu")`;
+        return;
+      }
+
+      const diff = bal - prev.balance;
+      const sign = diff >= 0 ? '+' : '';
+      prevEl.style.color = diff >= 0 ? 'var(--neon)' : 'var(--red)';
+      prevEl.textContent = `Chênh lệch: ${sign}${fmtNum(diff)} oo (≈ ${sign}${fmtNum(ooToVnd(diff))} VNĐ)`;
     }
 
     function populateItemSelect() {
@@ -993,24 +1035,41 @@
 
     function submitMesoEntry() {
       const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
-      const amount = Number(document.getElementById('mesoAmount').value);
+      const bal = Number(document.getElementById('mesoBalance').value);
+      const isBase = document.getElementById('isBaselineCheck').checked;
       const note = document.getElementById('mesoNote').value.trim();
-      if (!Number.isFinite(amount) || amount <= 0) {
-        alert('Nhập số oo hợp lệ (> 0)');
+
+      if (!Number.isFinite(bal) || bal < 0) {
+        alert('Nhập số dư oo hợp lệ (>= 0)');
         return;
       }
+
       const store = loadStore();
+      const prev = getLatestBalanceEntry(store);
+      let delta = bal;
+      if (isBase) {
+        delta = 0;
+      } else if (prev) {
+        delta = bal - prev.balance;
+      }
+
+      const defaultLabel = isBase ? `Mốc: ${fmtNum(bal)} oo` : `Số dư: ${fmtNum(bal)} oo`;
+
       store.entries.push({
         id: Date.now() + Math.random(),
         date: dateStr,
         type: 'meso',
-        label: note || 'Cày oo',
-        amount,
+        balance: Math.round(bal),
+        isBaseline: isBase,
+        label: note ? `${note} (${fmtNum(bal)} oo)` : defaultLabel,
+        amount: Math.round(delta),
         createdAt: new Date().toISOString()
       });
+
       saveStore(store);
-      document.getElementById('mesoAmount').value = '';
+      document.getElementById('mesoBalance').value = '';
       document.getElementById('mesoNote').value = '';
+      document.getElementById('isBaselineCheck').checked = false;
       renderKpi();
     }
 
@@ -1082,6 +1141,8 @@
       if (!dateEl.value) dateEl.value = getVnDateStr();
       const selectedDate = dateEl.value;
       const todayStr = getVnDateStr();
+
+      updateBalancePreview();
 
       document.getElementById('kpiTargetMillion').value = Math.round(store.kpiTarget / 1_000_000);
 
