@@ -27,7 +27,7 @@ export const BOT_COMMANDS = [
   { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
 ];
 
-const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.vercel.app/';
+const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.vercel.app/?v=2';
 
 const MAIN_KEYBOARD = {
   keyboard: [

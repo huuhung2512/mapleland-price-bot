@@ -1,5 +1,5 @@
 import { redisCmd } from '../src/redis.js';
-import { verifyTelegramInitData } from '../src/telegram-auth.js';
+import { isAdminUser, verifyTelegramInitData } from '../src/telegram-auth.js';
 
 function readJsonBody(req) {
   if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
       res.statusCode = 200;
-      res.end(JSON.stringify({ kpiTarget: record.kpiTarget, entries: record.entries }));
+      res.end(JSON.stringify({ kpiTarget: record.kpiTarget, entries: record.entries, isAdmin: isAdminUser(user.id) }));
       return;
     }
 

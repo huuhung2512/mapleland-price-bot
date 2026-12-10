@@ -714,7 +714,7 @@
     let expandedAdminUserId = null;
     let adminUsersCache = [];
 
-    if (tg?.initDataUnsafe?.user?.id === ADMIN_ID) {
+    if (Number(tg?.initDataUnsafe?.user?.id) === ADMIN_ID) {
       document.getElementById('tabBtnAdmin').style.display = 'flex';
     }
 
@@ -745,6 +745,9 @@
         });
         if (!res.ok) return;
         const cloud = await res.json();
+        if (cloud.isAdmin) {
+          document.getElementById('tabBtnAdmin').style.display = 'flex';
+        }
         const local = loadStore();
         // If cloud has entries or local is empty, prefer cloud; if local has entries and cloud is empty, push local up
         if ((cloud.entries && cloud.entries.length > 0) || local.entries.length === 0) {
