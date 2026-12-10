@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Realtime Price Monitor</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --blue-bg: rgba(56, 189, 248, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px 14px 28px;
+      line-height: 1.4;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .title-wrap h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .refresh-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .refresh-btn:active { transform: scale(0.96); }
+    .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 16px 0 8px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 13px 14px;
+    }
+
+    .fx-card {
+      background: linear-gradient(135deg, #1e293b 0%, #0f2942 100%);
+      border-color: #2563eb66;
+    }
+    .fx-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .fx-vnd {
+      font-size: 22px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+    .fx-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .area-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-box img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    .area-info { flex: 1; min-width: 0; }
+    .area-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .area-name { font-size: 15px; font-weight: 700; }
+    .area-price { font-size: 16px; font-weight: 700; color: var(--accent); }
+    .area-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .item-mid { flex: 1; min-width: 0; }
+    .item-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .alias-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--blue-bg);
+      color: var(--accent);
+      margin-top: 3px;
+    }
+    .item-right { text-align: right; flex-shrink: 0; }
+    .item-price { font-size: 15px; font-weight: 700; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-top: 3px;
+    }
+    .badge.up { background: var(--green-bg); color: var(--green); }
+    .badge.down { background: var(--red-bg); color: var(--red); }
+    .badge.flat { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
+
+    .error-text { color: #fca5a5; font-size: 12px; }
+    .skeleton {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 12px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-wrap">
+      <h1>📊 Báo Giá Realtime</h1>
+      <div class="subtitle" id="updatedAt">Đang tải dữ liệu...</div>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadPrices(true)">
+      <span>🔄</span>
+      <span id="btnLabel">Làm mới</span>
+    </button>
+  </div>
+
+  <div id="content">
+    <div class="card skeleton">⏳ Đang kết nối máy chủ...</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    function fmtNum(n) {
+      if (n === null || n === undefined || Number.isNaN(n)) return '—';
+      return Number(n).toLocaleString('en-US');
+    }
+
+    function fmtPct(pct) {
+      if (pct === null || pct === undefined || Number.isNaN(pct)) {
+        return { text: '0.00%', cls: 'flat' };
+      }
+      if (pct > 0) return { text: `+${pct.toFixed(2)}%`, cls: 'up' };
+      if (pct < 0) return { text: `${pct.toFixed(2)}%`, cls: 'down' };
+      return { text: '0.00%', cls: 'flat' };
+    }
+
+    function fmtVnTime(isoStr) {
+      if (!isoStr) return '—';
+      const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoStr) ? isoStr : `${isoStr}Z`;
+      const d = new Date(normalized);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit'
+      });
+    }
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function render(data) {
+      const updated = new Date(data.updatedAt).toLocaleTimeString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      document.getElementById('updatedAt').textContent = `Cập nhật lúc ${updated} • Tự làm mới 30s`;
+
+      // FX card
+      let fxHtml = '';
+      if (data.fx?.ok) {
+        const pct = fmtPct(data.fx.changeRate);
+        fxHtml = `
+          <div class="section-title">💱 Quy đổi tỷ giá (soso)</div>
+          <div class="card fx-card">
+            <div class="fx-main">
+              <div>
+                <div style="font-size:12px;color:var(--muted);">1,000,000 oo</div>
+                <div class="fx-vnd">≈ ${fmtNum(data.fx.pricePer1MVnd)} VNĐ</div>
+              </div>
+              <span class="badge ${pct.cls}">${pct.text}</span>
+            </div>
+            <div class="fx-sub">
+              <span>Mốc 100M oo: <b>${fmtNum(data.fx.pricePer100MKrw)} KRW</b></span>
+              <span>1 KRW ≈ ${data.fx.krwToVnd.toFixed(2)} VNĐ</span>
+            </div>
+          </div>
+        `;
+      } else {
+        fxHtml = `<div class="section-title">💱 Quy đổi tỷ giá</div><div class="card error-text">❌ ${esc(data.fx?.error)}</div>`;
+      }
+
+      // Area card
+      let areaHtml = '';
+      const a = data.area;
+      if (a?.ok) {
+        const tradeText = a.lastTrade
+          ? `${fmtNum(a.lastTrade.price)} oo (${a.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán'} • ${fmtVnTime(a.lastTrade.time)})`
+          : `${fmtNum(a.latestPrice)} oo`;
+        const avgText = a.avg24hPrice ? `TB ${a.sampleHours}h: ${fmtNum(a.avg24hPrice)} oo` : '';
+        areaHtml = `
+          <div class="section-title">📍 Chỉ số khu vực</div>
+          <div class="card area-row">
+            <div class="icon-box"><img src="${esc(a.icon)}" alt="area" /></div>
+            <div class="area-info">
+              <div class="area-top">
+                <span class="area-name">${esc(a.name)}</span>
+                <span class="area-price">${a.lastTrade ? fmtNum(a.lastTrade.price) : fmtNum(a.latestPrice)} oo</span>
+              </div>
+              <div class="area-meta">
+                <span>Vừa GD: ${esc(tradeText)}</span>
+                ${avgText ? `<span>• ${esc(avgText)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        areaHtml = `<div class="section-title">📍 Chỉ số khu vực</div><div class="card error-text">❌ ${esc(a?.error)}</div>`;
+      }
+
+      // Items list
+      const itemCards = (data.items || [])
+        .map(it => {
+          const iconHtml = it.icon ? `<div class="icon-box"><img src="${esc(it.icon)}" alt="${esc(it.alias)}" /></div>` : '';
+          if (it.ok) {
+            const pct = fmtPct(it.changePercent);
+            return `
+              <div class="card item-row">
+                ${iconHtml}
+                <div class="item-mid">
+                  <div class="item-name">${esc(it.label)}</div>
+                  ${it.alias ? `<span class="alias-pill">${esc(it.alias)}</span>` : ''}
+                </div>
+                <div class="item-right">
+                  <div class="item-price">${fmtNum(it.price)} oo</div>
+                  <span class="badge ${pct.cls}">${pct.text}</span>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="card item-row">
+              ${iconHtml}
+              <div class="item-mid">
+                <div class="item-name">${esc(it.label)}</div>
+                <div class="error-text">❌ ${esc(it.error)}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      document.getElementById('content').innerHTML = `
+        ${fxHtml}
+        ${areaHtml}
+        <div class="section-title">📦 Danh mục theo dõi</div>
+        <div class="item-list">${itemCards}</div>
+      `;
+    }
+
+    async function loadPrices(force = false) {
+      const btn = document.getElementById('refreshBtn');
+      const label = document.getElementById('btnLabel');
+      btn.disabled = true;
+      label.textContent = 'Đang tải...';
+      try {
+        const res = await fetch(`/api/prices${force ? '?force=1' : ''}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        document.getElementById('content').innerHTML = `<div class="card error-text">❌ Lỗi tải dữ liệu: ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        label.textContent = 'Làm mới';
+      }
+    }
+
+    loadPrices(false);
+    setInterval(() => loadPrices(false), 30000);
+  </script>
+</body>
+</html>
