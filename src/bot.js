@@ -254,9 +254,9 @@ export function createPriceBot(token, { serverless = false } = {}) {
         parse_mode: 'HTML',
         reply_markup: MAIN_KEYBOARD
       });
-      return ctx.reply('📱 Bấm nút bên dưới để mở **Mini App** (có đồng bộ & Admin):', {
+      return ctx.reply('📱 Bấm nút bên dưới để mở ứng dụng:', {
         parse_mode: 'Markdown',
-        reply_markup: new InlineKeyboard().webApp('📱 Mở Bảng Giá (Mini App)', MINI_APP_URL)
+        reply_markup: new InlineKeyboard().webApp('📱 Open App', MINI_APP_URL)
       });
     }
     return ctx.reply(HELP_TEXT, {

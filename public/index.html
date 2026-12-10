@@ -1427,10 +1427,7 @@
       const rateHintEl = document.getElementById('appliedRateHint');
       if (rateHintEl) {
         const r = getEffectiveRate1MVnd();
-        const isCustom = Boolean(latestMarketData?.customRate1MVnd);
-        rateHintEl.textContent = r
-          ? `Rate: ${fmtNum(r)} VNĐ/1M (${isCustom ? 'Admin' : 'Thị trường'})`
-          : '';
+        rateHintEl.textContent = r ? `Rate: ${fmtNum(r)} VNĐ/1M` : '';
       }
 
       const listEl = document.getElementById('entryList');
