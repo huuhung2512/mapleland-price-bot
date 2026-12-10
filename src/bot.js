@@ -53,6 +53,12 @@ const TEXT_SHORTCUTS = {
   '🔮 bink sờ ton': { type: 'alias', key: 'hong' }
 };
 
+const MAP_ICON_URL = 'https://maplestory.io/api/gms/188/mob/8200001/icon?resize=3';
+
+function getItemIconUrl(itemId) {
+  return `https://maplestory.io/api/GMS/200/item/${itemId}/icon?resize=4`;
+}
+
 function makeRefreshKeyboard(refreshData, includeAllButton = true) {
   const kb = new InlineKeyboard().text('🔄 Làm mới', refreshData);
   if (includeAllButton) {
@@ -191,10 +197,17 @@ export function createPriceBot(token, { serverless = false } = {}) {
     const shownMap = arg ? arg : config.mapDisplayName || targetMap;
     try {
       const m = await getMapCached(targetMap);
-      await ctx.reply(formatMapCard(m, arg ? m.mapName : shownMap), {
-        parse_mode: 'HTML',
-        reply_markup: makeRefreshKeyboard('refresh:map', true)
-      });
+      const caption = formatMapCard(m, arg ? m.mapName : shownMap);
+      const reply_markup = makeRefreshKeyboard('refresh:map', true);
+      if (!arg) {
+        try {
+          await ctx.replyWithPhoto(MAP_ICON_URL, { caption, parse_mode: 'HTML', reply_markup });
+          return;
+        } catch {
+          // Fallback to text if photo upload fails
+        }
+      }
+      await ctx.reply(caption, { parse_mode: 'HTML', reply_markup });
     } catch (err) {
       await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }
@@ -208,12 +221,22 @@ export function createPriceBot(token, { serverless = false } = {}) {
       });
     }
     const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id)));
-    const msg = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels);
-    await ctx.reply(msg, {
-      parse_mode: 'HTML',
-      reply_markup: makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true),
-      link_preview_options: { is_disabled: true }
-    });
+    const caption = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels);
+    const reply_markup = makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true);
+    const primaryId = entry.itemIds[0];
+    try {
+      await ctx.replyWithPhoto(getItemIconUrl(primaryId), {
+        caption,
+        parse_mode: 'HTML',
+        reply_markup
+      });
+    } catch {
+      await ctx.reply(caption, {
+        parse_mode: 'HTML',
+        reply_markup,
+        link_preview_options: { is_disabled: true }
+      });
+    }
   }
 
   const bot = new Bot(token);
@@ -296,41 +319,54 @@ export function createPriceBot(token, { serverless = false } = {}) {
     await ctx.reply(`🗑 Đã xóa mã <code>${escapeHtml(itemId)}</code> khỏi danh sách.`, { parse_mode: 'HTML' });
   });
 
+  async function editCardMessage(ctx, text, reply_markup) {
+    const isPhoto = Boolean(ctx.callbackQuery?.message?.photo);
+    if (isPhoto) {
+      return ctx.editMessageCaption({
+        caption: text,
+        parse_mode: 'HTML',
+        reply_markup
+      });
+    }
+    return ctx.editMessageText(text, {
+      parse_mode: 'HTML',
+      reply_markup,
+      link_preview_options: { is_disabled: true }
+    });
+  }
+
   bot.callbackQuery(/^refresh:(.+)$/, async ctx => {
     const action = ctx.match[1];
     try {
       if (action === 'check') {
         const data = await fetchAllPrices(undefined, true);
-        await ctx.editMessageText(formatFullReport(data), {
-          parse_mode: 'HTML',
-          reply_markup: makeRefreshKeyboard('refresh:check', false),
-          link_preview_options: { is_disabled: true }
-        });
+        const report = formatFullReport(data);
+        const kb = makeRefreshKeyboard('refresh:check', false);
+        if (ctx.callbackQuery?.message?.photo) {
+          await ctx.reply(report, {
+            parse_mode: 'HTML',
+            reply_markup: kb,
+            link_preview_options: { is_disabled: true }
+          });
+        } else {
+          await editCardMessage(ctx, report, kb);
+        }
       } else if (action === 'soso') {
         const g = await getMesoCached(true);
-        await ctx.editMessageText(formatMesoCard(g), {
-          parse_mode: 'HTML',
-          reply_markup: makeRefreshKeyboard('refresh:soso', true)
-        });
+        await editCardMessage(ctx, formatMesoCard(g), makeRefreshKeyboard('refresh:soso', true));
       } else if (action === 'map') {
         const m = await getMapCached(config.mapName, true);
         const shownMap = config.mapDisplayName || config.mapName;
-        await ctx.editMessageText(formatMapCard(m, shownMap), {
-          parse_mode: 'HTML',
-          reply_markup: makeRefreshKeyboard('refresh:map', true)
-        });
+        await editCardMessage(ctx, formatMapCard(m, shownMap), makeRefreshKeyboard('refresh:map', true));
       } else if (action.startsWith('alias:')) {
         const aliasKey = action.slice('alias:'.length);
         const entry = config.aliases?.[aliasKey];
         if (entry?.itemIds?.length) {
           const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id, true)));
-          await ctx.editMessageText(
+          await editCardMessage(
+            ctx,
             formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels),
-            {
-              parse_mode: 'HTML',
-              reply_markup: makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true),
-              link_preview_options: { is_disabled: true }
-            }
+            makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true)
           );
         }
       }
