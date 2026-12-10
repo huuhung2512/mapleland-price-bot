@@ -1,9 +1,17 @@
-import { Bot } from 'grammy';
+import { Bot, InlineKeyboard, Keyboard } from 'grammy';
 import { loadConfig, saveConfig } from './config.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from './scrapers/gamebit.js';
-import { escapeHtml, formatFullReport, formatNumber, formatPercent, formatVnTime } from './format.js';
+import {
+  escapeHtml,
+  formatAliasCard,
+  formatFullReport,
+  formatMapCard,
+  formatMesoCard,
+  formatNumber,
+  formatPercent
+} from './format.js';
 
 const CACHE_TTL_MS = 15_000;
 
@@ -15,9 +23,43 @@ export const BOT_COMMANDS = [
   { command: 'loc', description: 'lắc đầu bắc' },
   { command: 'hong', description: 'bink sờ ton' },
   { command: 'soso', description: 'Quy đổi 1,000,000 oo → VNĐ' },
-  { command: 'map', description: 'Chỉ số trung bình khu vực' },
-  { command: 'help', description: 'Hướng dẫn sử dụng' }
+  { command: 'map', description: 'Chỉ số khu vực chợ lớn' },
+  { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
 ];
+
+const MAIN_KEYBOARD = new Keyboard()
+  .text('📊 Báo giá tổng hợp')
+  .text('💱 Tỷ giá (soso)')
+  .row()
+  .text('📍 Chợ lớn')
+  .text('💎 Chiến viên đa')
+  .row()
+  .text('🧢 Lếch đầu bếch')
+  .text('✨ Lắc đầu bắc Pre')
+  .row()
+  .text('🗡 Lắc đầu bắc')
+  .text('🔮 Bink sờ ton')
+  .resized()
+  .persistent();
+
+const TEXT_SHORTCUTS = {
+  '📊 báo giá tổng hợp': { type: 'check' },
+  '💱 tỷ giá (soso)': { type: 'soso' },
+  '📍 chợ lớn': { type: 'map' },
+  '💎 chiến viên đa': { type: 'alias', key: 'dam' },
+  '🧢 lếch đầu bếch': { type: 'alias', key: 'lech' },
+  '✨ lắc đầu bắc pre': { type: 'alias', key: 'locloc' },
+  '🗡 lắc đầu bắc': { type: 'alias', key: 'loc' },
+  '🔮 bink sờ ton': { type: 'alias', key: 'hong' }
+};
+
+function makeRefreshKeyboard(refreshData, includeAllButton = true) {
+  const kb = new InlineKeyboard().text('🔄 Làm mới', refreshData);
+  if (includeAllButton) {
+    kb.text('📊 Xem tất cả', 'refresh:check');
+  }
+  return kb;
+}
 
 /**
  * Create and configure a Grammy Bot instance with all price-check commands.
@@ -41,24 +83,24 @@ export function createPriceBot(token, { serverless = false } = {}) {
   const mapCache = new Map();
   let mesoCache = { value: null, at: 0 };
 
-  async function getItemCached(id) {
+  async function getItemCached(id, bypassCache = false) {
     const hit = itemCache.get(id);
-    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+    if (!bypassCache && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
     const value = await fetchItemChartPrice(id);
     itemCache.set(id, { value, at: Date.now() });
     return value;
   }
 
-  async function getMapCached(mapName) {
+  async function getMapCached(mapName, bypassCache = false) {
     const hit = mapCache.get(mapName);
-    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+    if (!bypassCache && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
     const value = await fetchMashopMapPrice(mapName);
     mapCache.set(mapName, { value, at: Date.now() });
     return value;
   }
 
-  async function getMesoCached() {
-    if (mesoCache.value && Date.now() - mesoCache.at < CACHE_TTL_MS) return mesoCache.value;
+  async function getMesoCached(bypassCache = false) {
+    if (!bypassCache && mesoCache.value && Date.now() - mesoCache.at < CACHE_TTL_MS) return mesoCache.value;
     const value = await fetchGamebitMesoPrice();
     mesoCache = { value, at: Date.now() };
     return value;
@@ -74,7 +116,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
     return map;
   }
 
-  async function fetchAllPrices(overrideMapName) {
+  async function fetchAllPrices(overrideMapName, bypassCache = false) {
     const targetMap = overrideMapName || config.mapName;
     const mapDisplayName = overrideMapName ? overrideMapName : config.mapDisplayName || targetMap;
     const aliasMap = getItemAliasMap();
@@ -82,7 +124,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
       const alias = aliasMap.get(id) || null;
       const displayName = config.itemLabels?.[id] || null;
       try {
-        const value = await getItemCached(id);
+        const value = await getItemCached(id, bypassCache);
         return { status: 'fulfilled', id, alias, displayName, value };
       } catch (reason) {
         return { status: 'rejected', id, alias, displayName, reason };
@@ -91,39 +133,68 @@ export function createPriceBot(token, { serverless = false } = {}) {
 
     const [itemResults, [mapResult, mesoResult]] = await Promise.all([
       Promise.all(itemPromises),
-      Promise.allSettled([getMapCached(targetMap), getMesoCached()])
+      Promise.allSettled([getMapCached(targetMap, bypassCache), getMesoCached(bypassCache)])
     ]);
 
     return { itemResults, mapResult, mesoResult, mapName: targetMap, mapDisplayName };
   }
 
   const HELP_TEXT = [
-    `📊 <b>Realtime Price Monitor</b>`,
+    `📊 <b>REALTIME PRICE MONITOR</b>`,
     ``,
-    `<b>Lệnh nhanh (có hoặc không có dấu /):</b>`,
-    `• <code>dam</code> — chiến viên đa`,
-    `• <code>lech</code> — lếch đầu bếch`,
-    `• <code>locloc</code> — lắc đầu bắc premium`,
-    `• <code>loc</code> — lắc đầu bắc`,
-    `• <code>hong</code> — bink sờ ton`,
-    `• <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ`,
+    `<blockquote>` +
+      `🔹 <code>dam</code> — chiến viên đa\n` +
+      `🔹 <code>lech</code> — lếch đầu bếch\n` +
+      `🔹 <code>locloc</code> — lắc đầu bắc premium\n` +
+      `🔹 <code>loc</code> — lắc đầu bắc\n` +
+      `🔹 <code>hong</code> — bink sờ ton\n` +
+      `🔹 <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ` +
+      `</blockquote>`,
     ``,
-    `<b>Lệnh tổng hợp &amp; Khu vực:</b>`,
-    `• /check (hoặc /gia) — Báo giá tổng hợp realtime`,
-    `• /map [tên] — Chỉ số trung bình khu vực`,
-    `• /items — Xem danh sách mã đang theo dõi`
+    `📌 Chọn nút bên dưới hoặc gõ <code>/check</code>, <code>/map</code> để xem giá ngay!`
   ].join('\n');
+
+  async function replyCheck(ctx) {
+    const waitMsg = await ctx.reply('⏳ Đang lấy giá realtime...');
+    try {
+      const data = await fetchAllPrices();
+      const report = formatFullReport(data);
+      await ctx.api.editMessageText(ctx.chat.id, waitMsg.message_id, report, {
+        parse_mode: 'HTML',
+        reply_markup: makeRefreshKeyboard('refresh:check', false),
+        link_preview_options: { is_disabled: true }
+      });
+    } catch (err) {
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        waitMsg.message_id,
+        `❌ Lỗi khi lấy giá: ${escapeHtml(err.message)}`,
+        { parse_mode: 'HTML' }
+      );
+    }
+  }
 
   async function replyMesoPrice(ctx) {
     try {
       const g = await getMesoCached();
-      const msg = [
-        `💱 <b>Quy đổi tỷ giá (soso)</b>`,
-        `• Mốc 100M oo: <b>${formatNumber(g.pricePer100MKrw)} KRW</b>${formatPercent(g.changeRate)}`,
-        `• <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b> (${g.pricePer1MKrw.toFixed(2)} KRW)`,
-        `• <i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`
-      ].join('\n');
-      await ctx.reply(msg, { parse_mode: 'HTML' });
+      await ctx.reply(formatMesoCard(g), {
+        parse_mode: 'HTML',
+        reply_markup: makeRefreshKeyboard('refresh:soso', true)
+      });
+    } catch (err) {
+      await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
+    }
+  }
+
+  async function replyMapPrice(ctx, arg = '') {
+    const targetMap = arg || config.mapName;
+    const shownMap = arg ? arg : config.mapDisplayName || targetMap;
+    try {
+      const m = await getMapCached(targetMap);
+      await ctx.reply(formatMapCard(m, arg ? m.mapName : shownMap), {
+        parse_mode: 'HTML',
+        reply_markup: makeRefreshKeyboard('refresh:map', true)
+      });
     } catch (err) {
       await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }
@@ -137,98 +208,50 @@ export function createPriceBot(token, { serverless = false } = {}) {
       });
     }
     const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id)));
-    const lines = [`📦 <b>${escapeHtml(aliasKey)}</b> — ${escapeHtml(entry.label)}`];
-    for (let i = 0; i < results.length; i++) {
-      const res = results[i];
-      const id = entry.itemIds[i];
-      if (res.status === 'fulfilled') {
-        const it = res.value;
-        const label = config.itemLabels?.[id] || it.name;
-        lines.push(
-          `• <b>${escapeHtml(label)}</b>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
-        );
-      } else {
-        lines.push(`• Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi tải dữ liệu')}`);
-      }
-    }
-    await ctx.reply(lines.join('\n'), {
+    const msg = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels);
+    await ctx.reply(msg, {
       parse_mode: 'HTML',
+      reply_markup: makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true),
       link_preview_options: { is_disabled: true }
     });
   }
 
   const bot = new Bot(token);
 
-  bot.command(['start', 'help'], ctx => ctx.reply(HELP_TEXT, { parse_mode: 'HTML' }));
+  bot.command(['start', 'help'], ctx =>
+    ctx.reply(HELP_TEXT, {
+      parse_mode: 'HTML',
+      reply_markup: MAIN_KEYBOARD
+    })
+  );
 
-  bot.command(['check', 'gia'], async ctx => {
-    const waitMsg = await ctx.reply('⏳ Đang lấy giá realtime...');
-    try {
-      const data = await fetchAllPrices();
-      const report = formatFullReport(data);
-      await ctx.api.editMessageText(ctx.chat.id, waitMsg.message_id, report, {
-        parse_mode: 'HTML',
-        link_preview_options: { is_disabled: true }
-      });
-    } catch (err) {
-      await ctx.api.editMessageText(
-        ctx.chat.id,
-        waitMsg.message_id,
-        `❌ Lỗi khi lấy giá: ${escapeHtml(err.message)}`,
-        { parse_mode: 'HTML' }
-      );
-    }
-  });
-
+  bot.command(['check', 'gia'], replyCheck);
   bot.command(['meso', 'soso'], replyMesoPrice);
+  bot.command('map', ctx => replyMapPrice(ctx, ctx.match?.trim() || ''));
 
   for (const aliasKey of Object.keys(config.aliases || {})) {
     bot.command(aliasKey, ctx => replyAliasPrice(ctx, aliasKey));
   }
 
-  bot.command('map', async ctx => {
-    const arg = ctx.match?.trim();
-    const targetMap = arg || config.mapName;
-    const shownMap = arg ? arg : config.mapDisplayName || targetMap;
-    try {
-      const m = await getMapCached(targetMap);
-      const msg = [`📍 <b>Chỉ số khu vực</b>`, `• Khu vực: <b>${escapeHtml(arg ? m.mapName : shownMap)}</b>`];
-      if (m.lastTrade) {
-        const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
-        msg.push(
-          `• Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, lúc ${escapeHtml(formatVnTime(m.lastTrade.time))})`
-        );
-      }
-      if (m.latestPrice !== null) {
-        msg.push(
-          `• TB giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD)`
-        );
-        msg.push(`• TB ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`);
-      }
-      await ctx.reply(msg.join('\n'), { parse_mode: 'HTML' });
-    } catch (err) {
-      await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
-    }
-  });
-
   bot.command('items', async ctx => {
     if (config.itemIds.length === 0) {
       return ctx.reply('📭 Danh sách đang trống.');
     }
-    const lines = ['📋 <b>Danh sách mã đang theo dõi:</b>'];
-    for (const id of config.itemIds) {
+    const lines = config.itemIds.map(id => {
       const label = config.itemLabels?.[id];
-      lines.push(label ? `• <b>${escapeHtml(label)}</b> (<code>${escapeHtml(id)}</code>)` : `• <code>${escapeHtml(id)}</code>`);
-    }
-    await ctx.reply(lines.join('\n'), { parse_mode: 'HTML' });
+      return label ? `🔹 <b>${escapeHtml(label)}</b> (<code>${escapeHtml(id)}</code>)` : `🔹 <code>${escapeHtml(id)}</code>`;
+    });
+    await ctx.reply(`📋 <b>DANH MỤC THEO DÕI</b>\n<blockquote>${lines.join('\n')}</blockquote>`, {
+      parse_mode: 'HTML'
+    });
   });
 
   bot.command('additem', async ctx => {
     if (serverless) {
-      return ctx.reply('ℹ️ Chế độ Vercel Serverless không hỗ trợ sửa config trực tiếp. Hãy sửa trong GitHub `config.json`.');
+      return ctx.reply('ℹ️ Chế độ Serverless không hỗ trợ sửa config trực tiếp. Hãy sửa trong `config.json`.');
     }
     if (!isAdmin(ctx)) {
-      return ctx.reply('⛔ Chỉ Admin mới có quyền thêm/xóa item.');
+      return ctx.reply('⛔ Chỉ Admin mới có quyền thêm/xóa mục.');
     }
     const input = ctx.match?.trim();
     if (!input) {
@@ -255,10 +278,10 @@ export function createPriceBot(token, { serverless = false } = {}) {
 
   bot.command('removeitem', async ctx => {
     if (serverless) {
-      return ctx.reply('ℹ️ Chế độ Vercel Serverless không hỗ trợ sửa config trực tiếp.');
+      return ctx.reply('ℹ️ Chế độ Serverless không hỗ trợ sửa config trực tiếp.');
     }
     if (!isAdmin(ctx)) {
-      return ctx.reply('⛔ Chỉ Admin mới có quyền thêm/xóa item.');
+      return ctx.reply('⛔ Chỉ Admin mới có quyền thêm/xóa mục.');
     }
     const itemId = parseItemId(ctx.match?.trim());
     if (!itemId) {
@@ -273,8 +296,64 @@ export function createPriceBot(token, { serverless = false } = {}) {
     await ctx.reply(`🗑 Đã xóa mã <code>${escapeHtml(itemId)}</code> khỏi danh sách.`, { parse_mode: 'HTML' });
   });
 
+  bot.callbackQuery(/^refresh:(.+)$/, async ctx => {
+    const action = ctx.match[1];
+    try {
+      if (action === 'check') {
+        const data = await fetchAllPrices(undefined, true);
+        await ctx.editMessageText(formatFullReport(data), {
+          parse_mode: 'HTML',
+          reply_markup: makeRefreshKeyboard('refresh:check', false),
+          link_preview_options: { is_disabled: true }
+        });
+      } else if (action === 'soso') {
+        const g = await getMesoCached(true);
+        await ctx.editMessageText(formatMesoCard(g), {
+          parse_mode: 'HTML',
+          reply_markup: makeRefreshKeyboard('refresh:soso', true)
+        });
+      } else if (action === 'map') {
+        const m = await getMapCached(config.mapName, true);
+        const shownMap = config.mapDisplayName || config.mapName;
+        await ctx.editMessageText(formatMapCard(m, shownMap), {
+          parse_mode: 'HTML',
+          reply_markup: makeRefreshKeyboard('refresh:map', true)
+        });
+      } else if (action.startsWith('alias:')) {
+        const aliasKey = action.slice('alias:'.length);
+        const entry = config.aliases?.[aliasKey];
+        if (entry?.itemIds?.length) {
+          const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id, true)));
+          await ctx.editMessageText(
+            formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels),
+            {
+              parse_mode: 'HTML',
+              reply_markup: makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true),
+              link_preview_options: { is_disabled: true }
+            }
+          );
+        }
+      }
+      await ctx.answerCallbackQuery({ text: '✅ Đã cập nhật!' });
+    } catch (err) {
+      // Ignore "message is not modified" error when price hasn't changed
+      if (String(err.message || '').includes('message is not modified')) {
+        await ctx.answerCallbackQuery({ text: '👌 Giá chưa thay đổi' });
+      } else {
+        await ctx.answerCallbackQuery({ text: '❌ Lỗi cập nhật, thử lại sau', show_alert: false });
+      }
+    }
+  });
+
   bot.on('message:text', async ctx => {
     const text = ctx.message.text.trim().toLowerCase();
+    const shortcut = TEXT_SHORTCUTS[text];
+    if (shortcut) {
+      if (shortcut.type === 'check') return replyCheck(ctx);
+      if (shortcut.type === 'soso') return replyMesoPrice(ctx);
+      if (shortcut.type === 'map') return replyMapPrice(ctx);
+      if (shortcut.type === 'alias') return replyAliasPrice(ctx, shortcut.key);
+    }
     if (text === 'soso' || text === 'meso') {
       return replyMesoPrice(ctx);
     }

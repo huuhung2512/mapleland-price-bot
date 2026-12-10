@@ -37,63 +37,122 @@ export function formatVnTime(isoStr) {
 }
 
 /**
- * Format a full realtime price report for Telegram.
+ * Format a full realtime price report with Telegram blockquote cards.
  */
 export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, mapDisplayName }) {
-  const nowStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-  const lines = [`📊 <b>BÁO GIÁ REALTIME</b>`, `🕒 <i>${escapeHtml(nowStr)}</i>`, ''];
+  const nowStr = new Date().toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    day: '2-digit',
+    month: '2-digit'
+  });
 
-  // 1. Tracked items
-  lines.push(`📦 <b>1. Danh mục theo dõi</b>`);
+  const itemLines = [];
   if (itemResults.length === 0) {
-    lines.push(`• Chưa có mục nào. Dùng <code>/additem &lt;ID hoặc link&gt;</code> để thêm.`);
+    itemLines.push(`Chưa có mục nào.`);
   } else {
     for (const res of itemResults) {
       const tag = res.alias ? `[<b>${escapeHtml(res.alias)}</b>] ` : '';
       if (res.status === 'fulfilled') {
         const it = res.value;
         const label = res.displayName || it.name;
-        lines.push(
-          `• ${tag}<b>${escapeHtml(label)}</b>: <b>${formatNumber(it.price)}</b> oo${formatPercent(it.changePercent)}`
+        itemLines.push(
+          `🔹 ${tag}<b>${escapeHtml(label)}</b>: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
         );
       } else {
-        lines.push(`• ${tag}Mã <code>${escapeHtml(res.id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi tải dữ liệu')}`);
+        itemLines.push(`🔹 ${tag}Mã <code>${escapeHtml(res.id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
       }
     }
   }
-  lines.push('');
 
-  // 2. Area latest completed trade
   const shownMap = mapDisplayName || mapName;
-  lines.push(`📍 <b>2. Chỉ số khu vực</b>`);
+  const mapLines = [];
   if (mapResult.status === 'fulfilled') {
     const m = mapResult.value;
-    lines.push(`• Khu vực: <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
+    mapLines.push(`📍 <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
     if (m.lastTrade) {
       const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
-      lines.push(
-        `• Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, lúc ${escapeHtml(formatVnTime(m.lastTrade.time))})`
+      mapLines.push(
+        `💵 Vừa GD: <code>${formatNumber(m.lastTrade.price)}</code> oo (${side}, ${escapeHtml(formatVnTime(m.lastTrade.time))})`
       );
     } else if (m.latestPrice !== null) {
-      lines.push(
-        `• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(formatVnTime(m.latestTime))})`
+      mapLines.push(
+        `💵 Giờ gần nhất: <code>${formatNumber(m.latestPrice)}</code> oo (${m.latestTradeCount} GD)`
       );
     }
   } else {
-    lines.push(`• Khu vực <b>${escapeHtml(shownMap)}</b>: ❌ ${escapeHtml(mapResult.reason?.message || 'Lỗi tải dữ liệu')}`);
+    mapLines.push(`📍 <b>${escapeHtml(shownMap)}</b>: ❌ ${escapeHtml(mapResult.reason?.message || 'Lỗi')}`);
   }
-  lines.push('');
 
-  // 3. FX conversion
-  lines.push(`💱 <b>3. Quy đổi tỷ giá (soso)</b>`);
+  const fxLines = [];
   if (mesoResult.status === 'fulfilled') {
     const g = mesoResult.value;
-    lines.push(`• Mốc 100M oo: <b>${formatNumber(g.pricePer100MKrw)} KRW</b>${formatPercent(g.changeRate)}`);
-    lines.push(`• <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b> (${g.pricePer1MKrw.toFixed(2)} KRW)`);
-    lines.push(`• <i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
+    fxLines.push(`💱 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code>${formatPercent(g.changeRate)}`);
+    fxLines.push(`💵 <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>`);
+    fxLines.push(`<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
   } else {
-    lines.push(`• ❌ ${escapeHtml(mesoResult.reason?.message || 'Lỗi tải dữ liệu')}`);
+    fxLines.push(`❌ ${escapeHtml(mesoResult.reason?.message || 'Lỗi tải dữ liệu')}`);
   }
 
-  return lines.join('\n');
+  return [
+    `📊 <b>BÁO GIÁ REALTIME</b>  •  <i>${escapeHtml(nowStr)}</i>`,
+    '',
+    `📦 <b>Danh mục theo dõi</b>`,
+    `<blockquote>${itemLines.join('\n')}</blockquote>`,
+    '',
+    `📍 <b>Chỉ số khu vực</b>`,
+    `<blockquote>${mapLines.join('\n')}</blockquote>`,
+    '',
+    `💱 <b>Quy đổi tỷ giá (soso)</b>`,
+    `<blockquote>${fxLines.join('\n')}</blockquote>`
+  ].join('\n');
+}
+
+export function formatMesoCard(g) {
+  return [
+    `💱 <b>QUY ĐỔI TỶ GIÁ (soso)</b>`,
+    `<blockquote>` +
+      `🔹 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code>${formatPercent(g.changeRate)}\n` +
+      `💵 <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>\n` +
+      `<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>` +
+      `</blockquote>`
+  ].join('\n');
+}
+
+export function formatMapCard(m, shownMap) {
+  const inner = [`📍 Khu vực: <b>${escapeHtml(shownMap)}</b>`];
+  if (m.lastTrade) {
+    const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
+    inner.push(
+      `💵 Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, ${escapeHtml(formatVnTime(m.lastTrade.time))})`
+    );
+  }
+  if (m.latestPrice !== null) {
+    inner.push(`📊 TB giờ gần nhất: <code>${formatNumber(m.latestPrice)}</code> oo (${m.latestTradeCount} GD)`);
+    inner.push(`📈 TB ${m.sampleHours}h gần nhất: <code>${formatNumber(m.avg24hPrice)}</code> oo`);
+  }
+  return [`📍 <b>CHỈ SỐ KHU VỰC</b>`, `<blockquote>${inner.join('\n')}</blockquote>`].join('\n');
+}
+
+export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels) {
+  const inner = [];
+  for (let i = 0; i < results.length; i++) {
+    const res = results[i];
+    const id = itemIds[i];
+    if (res.status === 'fulfilled') {
+      const it = res.value;
+      const name = itemLabels?.[id] || it.name;
+      inner.push(
+        `🔹 <b>${escapeHtml(name)}</b>\n💵 Giá: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
+      );
+    } else {
+      inner.push(`🔹 Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
+    }
+  }
+  return [
+    `📦 <b>${escapeHtml(aliasKey.toUpperCase())}</b> — ${escapeHtml(label)}`,
+    `<blockquote>${inner.join('\n')}</blockquote>`
+  ].join('\n');
 }
