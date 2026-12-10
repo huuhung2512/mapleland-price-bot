@@ -3,245 +3,329 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Realtime Price Monitor</title>
+  <title>SYS.PRICE // MONITOR</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --green-bg: rgba(34, 197, 94, 0.14);
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.14);
-      --blue-bg: rgba(56, 189, 248, 0.14);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.14);
+      --bg: #04090c;
+      --bg-grid: rgba(0, 255, 156, 0.03);
+      --card: #081217;
+      --card-2: #0b181f;
+      --border: #14323d;
+      --border-hi: #00ff9c55;
+      --text: #e6f4f1;
+      --muted: #6f8f99;
+      --neon: #00ff9c;
+      --neon-dim: rgba(0, 255, 156, 0.1);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.1);
+      --red: #ff4d6d;
+      --red-dim: rgba(255, 77, 109, 0.12);
+      --amber: #fbbf24;
+      --amber-dim: rgba(251, 191, 36, 0.12);
+      --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: var(--sans);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
       color: var(--text);
-      padding: 14px 14px 32px;
-      line-height: 1.4;
+      padding: 16px 16px 36px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
     }
+
+    .ico {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .ico-lg { width: 20px; height: 20px; }
+
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      gap: 12px;
+      margin-bottom: 14px;
     }
-    .title-wrap h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .title-wrap h1 {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--neon);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .subtitle {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
     .refresh-btn {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 8px 13px;
-      font-size: 13px;
+      font-family: var(--mono);
+      background: var(--neon-dim);
+      color: var(--neon);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 6px;
-      transition: opacity 0.15s, transform 0.1s;
+      transition: background 0.15s, transform 0.1s;
     }
     .refresh-btn:active { transform: scale(0.96); }
-    .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* Top Navigation Tabs */
     .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 6px;
       background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
       padding: 4px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .tab-btn {
-      border: none;
+      font-family: var(--mono);
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       padding: 9px 10px;
-      border-radius: 9px;
-      font-size: 13px;
+      border-radius: 7px;
+      font-size: 12px;
       font-weight: 700;
+      letter-spacing: 0.03em;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
     }
     .tab-btn.active {
-      background: #2563eb;
-      color: #fff;
+      background: var(--neon-dim);
+      color: var(--neon);
+      border-color: var(--border-hi);
     }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
     .section-title {
-      font-size: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.08em;
       color: var(--muted);
-      margin: 14px 0 8px;
+      margin: 16px 0 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 13px 14px;
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    /* Price Tab Styles */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
     .fx-card {
-      background: linear-gradient(135deg, #1e293b 0%, #0f2942 100%);
-      border-color: #2563eb66;
+      background: linear-gradient(145deg, #08151b 0%, #061c1a 100%);
+      border-color: var(--border-hi);
     }
     .fx-main {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
-    .fx-vnd { font-size: 22px; font-weight: 800; color: #4ade80; }
+    .fx-vnd {
+      font-family: var(--mono);
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--neon);
+      margin-top: 2px;
+    }
     .fx-sub {
-      font-size: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
       color: var(--muted);
-      margin-top: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
     }
+
     .area-row { display: flex; align-items: center; gap: 12px; }
     .icon-box {
-      width: 44px;
-      height: 44px;
-      border-radius: 11px;
-      background: #0f172a;
-      border: 1px solid var(--card-border);
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
-    .icon-box img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
     .area-info { flex: 1; min-width: 0; }
     .area-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .area-name { font-size: 15px; font-weight: 700; }
-    .area-price { font-size: 16px; font-weight: 700; color: var(--accent); }
+    .area-name { font-size: 14px; font-weight: 700; }
+    .area-price {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
     .area-meta {
-      font-size: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
       color: var(--muted);
       margin-top: 4px;
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
     }
-    .item-list { display: flex; flex-direction: column; gap: 9px; }
-    .item-row { display: flex; align-items: center; gap: 12px; }
+
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
     .item-mid { flex: 1; min-width: 0; }
     .item-name {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .alias-pill {
+      font-family: var(--mono);
       display: inline-block;
       font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       padding: 2px 6px;
-      border-radius: 6px;
-      background: var(--blue-bg);
-      color: var(--accent);
-      margin-top: 3px;
+      border-radius: 4px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      margin-top: 4px;
     }
     .item-right { text-align: right; flex-shrink: 0; }
-    .item-price { font-size: 15px; font-weight: 700; }
+    .item-price {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
     .badge {
+      font-family: var(--mono);
       display: inline-block;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       padding: 2px 6px;
-      border-radius: 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+    .badge.up { background: var(--neon-dim); color: var(--neon); }
+    .badge.down { background: var(--red-dim); color: var(--red); }
+    .badge.flat { background: rgba(111, 143, 153, 0.14); color: var(--muted); }
+    .badge.amber { background: var(--amber-dim); color: var(--amber); }
+
+    /* KPI & Farming Tab */
+    .kpi-card {
+      background: linear-gradient(145deg, #081217 0%, #071b22 100%);
+      border-color: var(--border-hi);
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
       margin-top: 3px;
     }
-    .badge.up { background: var(--green-bg); color: var(--green); }
-    .badge.down { background: var(--red-bg); color: var(--red); }
-    .badge.flat { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
-    .badge.amber { background: var(--amber-bg); color: var(--amber); }
-
-    /* KPI & Farming Tab Styles */
-    .kpi-card {
-      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
-      border-color: #3b82f666;
-    }
-    .kpi-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
-    .kpi-value { font-size: 20px; font-weight: 800; color: #fff; margin-top: 2px; }
     .kpi-pct {
-      font-size: 14px;
-      font-weight: 800;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
       padding: 4px 8px;
-      border-radius: 8px;
-      background: var(--blue-bg);
-      color: var(--accent);
+      border-radius: 6px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
     }
-    .kpi-pct.done { background: var(--green-bg); color: var(--green); }
+    .kpi-pct.done {
+      background: var(--neon-dim);
+      color: var(--neon);
+      border-color: var(--border-hi);
+    }
     .progress-track {
       width: 100%;
-      height: 10px;
-      background: #0f172a;
+      height: 8px;
+      background: #04090c;
       border-radius: 999px;
       overflow: hidden;
-      margin: 10px 0 8px;
-      border: 1px solid var(--card-border);
+      margin: 12px 0 10px;
+      border: 1px solid var(--border);
     }
     .progress-fill {
       height: 100%;
-      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      background: linear-gradient(90deg, var(--cyan), var(--neon));
       border-radius: 999px;
       transition: width 0.25s ease;
     }
     .kpi-meta {
+      font-family: var(--mono);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
     }
     .kpi-edit-row {
+      font-family: var(--mono);
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 12px;
       padding-top: 10px;
-      border-top: 1px solid #33415588;
-      font-size: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 11px;
       color: var(--muted);
     }
-    .kpi-edit-row input {
-      width: 110px;
-      padding: 5px 8px;
-      font-size: 12px;
-    }
+    .kpi-edit-row input { width: 92px; padding: 6px 8px; font-size: 12px; }
 
     .summary-grid {
       display: grid;
@@ -250,26 +334,31 @@
       margin-bottom: 10px;
     }
     .stat-box {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 11px;
     }
     .stat-label { font-size: 11px; color: var(--muted); }
-    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
-    .stat-sub { font-size: 11px; color: #4ade80; margin-top: 2px; }
+    .stat-val { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 3px; }
+    .stat-sub { font-family: var(--mono); font-size: 11px; color: var(--neon); margin-top: 2px; }
 
     .total-banner {
-      background: rgba(34, 197, 94, 0.1);
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      border-radius: 10px;
-      padding: 10px 12px;
+      background: var(--neon-dim);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 11px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .total-banner .vnd { font-size: 18px; font-weight: 800; color: #4ade80; }
+    .total-banner .vnd {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--neon);
+    }
 
     .date-row {
       display: flex;
@@ -279,15 +368,16 @@
       margin-bottom: 10px;
     }
     input, select {
-      background: #0f172a;
+      font-family: var(--mono);
+      background: #04090c;
       color: var(--text);
-      border: 1px solid var(--card-border);
-      border-radius: 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
       padding: 9px 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); }
+    input:focus, select:focus { border-color: var(--neon); }
     .full-w { width: 100%; }
 
     .form-tabs {
@@ -297,146 +387,169 @@
       margin-bottom: 10px;
     }
     .subtab-btn {
-      background: #0f172a;
+      font-family: var(--mono);
+      background: #04090c;
       color: var(--muted);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 7px;
-      font-size: 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .subtab-btn.active {
-      background: var(--blue-bg);
-      color: var(--accent);
-      border-color: var(--accent);
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.45);
     }
 
-    .quick-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 8px 0;
-    }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
     .chip-btn {
-      background: #0f172a;
-      color: var(--text);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 12px;
-      font-weight: 600;
+      font-family: var(--mono);
+      background: var(--card-2);
+      color: var(--neon);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
       cursor: pointer;
     }
     .chip-btn:active { transform: scale(0.95); }
 
     .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
     .primary-btn {
+      font-family: var(--mono);
       width: 100%;
-      background: #22c55e;
-      color: #052e16;
+      background: var(--neon);
+      color: #03150e;
       border: none;
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
+      letter-spacing: 0.03em;
       cursor: pointer;
       margin-top: 4px;
     }
     .secondary-btn {
-      background: #334155;
-      color: #f8fafc;
-      border: none;
-      border-radius: 8px;
+      font-family: var(--mono);
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
       padding: 6px 10px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .danger-btn {
+      font-family: var(--mono);
       background: transparent;
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      border-radius: 7px;
+      color: var(--red);
+      border: 1px solid rgba(255, 77, 109, 0.35);
+      border-radius: 6px;
       padding: 4px 8px;
       font-size: 11px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .entry-list { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
     .entry-item {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 9px 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
     .entry-left { min-width: 0; flex: 1; }
-    .entry-title { font-size: 13px; font-weight: 600; }
-    .entry-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .entry-right { text-align: right; display: flex; align-items: center; gap: 8px; }
+    .entry-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .entry-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .entry-right { font-family: var(--mono); text-align: right; display: flex; align-items: center; gap: 8px; }
 
     .week-strip {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       gap: 4px;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     .day-pill {
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
+      font-family: var(--mono);
+      background: #04090c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       padding: 6px 2px;
       text-align: center;
       cursor: pointer;
       font-size: 10px;
     }
-    .day-pill.selected { border-color: var(--accent); background: var(--blue-bg); }
+    .day-pill.selected { border-color: var(--neon); background: var(--neon-dim); }
     .day-pill .d-name { color: var(--muted); font-weight: 700; }
-    .day-pill .d-val { font-weight: 700; margin-top: 2px; color: #4ade80; }
+    .day-pill .d-val { font-weight: 700; margin-top: 2px; color: var(--neon); }
 
-    .error-text { color: #fca5a5; font-size: 12px; }
-    .skeleton { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+    .error-text { font-family: var(--mono); color: var(--red); font-size: 12px; }
+    .skeleton { font-family: var(--mono); text-align: center; color: var(--muted); padding: 28px 12px; font-size: 12.5px; }
   </style>
 </head>
 <body>
   <div class="header">
     <div class="title-wrap">
-      <h1>📊 Realtime Price Monitor</h1>
-      <div class="subtitle" id="updatedAt">Đang tải dữ liệu...</div>
+      <h1>
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        SYS.PRICE // MONITOR
+      </h1>
+      <div class="subtitle" id="updatedAt">connecting...</div>
     </div>
     <button class="refresh-btn" id="refreshBtn" onclick="loadPrices(true)">
-      <span>🔄</span>
-      <span id="btnLabel">Làm mới</span>
+      <svg class="ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      <span id="btnLabel">SYNC</span>
     </button>
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" id="tabBtnPrices" onclick="switchTab('prices')">📊 Bảng Giá</button>
-    <button class="tab-btn" id="tabBtnKpi" onclick="switchTab('kpi')">🎯 Cày &amp; KPI</button>
+    <button class="tab-btn active" id="tabBtnPrices" onclick="switchTab('prices')">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      BẢNG GIÁ
+    </button>
+    <button class="tab-btn" id="tabBtnKpi" onclick="switchTab('kpi')">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      CÀY &amp; KPI
+    </button>
   </div>
 
   <!-- TAB 1: REALTIME PRICES -->
   <div class="tab-pane active" id="panePrices">
     <div id="content">
-      <div class="card skeleton">⏳ Đang kết nối máy chủ...</div>
+      <div class="card skeleton">[ loading market feed... ]</div>
     </div>
   </div>
 
   <!-- TAB 2: FARMING & WEEKLY KPI (THU -> WED) -->
   <div class="tab-pane" id="paneKpi">
-    <!-- Weekly KPI Card -->
     <div class="section-title">
-      <span>🎯 KPI Tuần (Thứ 5 → Thứ 4)</span>
-      <span id="kpiWeekRange" style="font-weight:600;color:var(--accent);"></span>
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        KPI TUẦN (T5 → T4)
+      </span>
+      <span id="kpiWeekRange" style="color:var(--neon);"></span>
     </div>
     <div class="card kpi-card">
       <div class="kpi-top">
         <div>
-          <div style="font-size:12px;color:var(--muted);">Chỉ tính <b>oo</b> (không tính đồ)</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);">ONLY OO (EXCLUDE ITEMS)</div>
           <div class="kpi-value" id="kpiProgressText">0 / 60,000,000 oo</div>
         </div>
         <div class="kpi-pct" id="kpiPctBadge">0.0%</div>
@@ -453,52 +566,66 @@
       </div>
       <div class="week-strip" id="weekStrip"></div>
       <div class="kpi-edit-row">
-        <span>Mục tiêu KPI (triệu oo):</span>
+        <span>TARGET (M oo):</span>
         <input type="number" id="kpiTargetMillion" min="1" step="1" value="60" onchange="updateKpiTarget()" />
-        <span style="color:var(--accent);font-weight:600;">M oo/tuần</span>
+        <span style="color:var(--neon);">/ WEEK</span>
       </div>
     </div>
 
-    <!-- Daily Summary -->
     <div class="section-title">
-      <span>📅 Tổng kết ngày</span>
-      <button class="secondary-btn" onclick="copyDaySummary()">📋 Copy báo cáo</button>
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        TỔNG KẾT NGÀY
+      </span>
+      <button class="secondary-btn" onclick="copyDaySummary()">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        COPY
+      </button>
     </div>
     <div class="card">
       <div class="date-row">
         <input type="date" id="selectedDate" onchange="renderKpi()" />
-        <button class="secondary-btn" onclick="setToday()">Hôm nay</button>
+        <button class="secondary-btn" onclick="setToday()">TODAY</button>
       </div>
       <div class="summary-grid">
         <div class="stat-box">
-          <div class="stat-label">oo cày được (tính KPI)</div>
+          <div class="stat-label">oo cày được (KPI)</div>
           <div class="stat-val" id="dayMesoVal">0 oo</div>
           <div class="stat-sub" id="dayMesoVnd">≈ 0 VNĐ</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">Đồ nhặt được (ngoài KPI)</div>
+          <div class="stat-label">Đồ nhặt được (Ngoài KPI)</div>
           <div class="stat-val" id="dayItemsVal">0 oo</div>
           <div class="stat-sub" id="dayItemsVnd">≈ 0 VNĐ</div>
         </div>
       </div>
       <div class="total-banner">
         <div>
-          <div style="font-size:11px;color:var(--muted);">TỔNG THU NHẬP NGÀY (oo + đồ)</div>
-          <div style="font-size:14px;font-weight:700;" id="dayTotalOo">0 oo</div>
+          <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);">TOTAL DAILY INCOME</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700;" id="dayTotalOo">0 oo</div>
         </div>
         <div class="vnd" id="dayTotalVnd">≈ 0 VNĐ</div>
       </div>
     </div>
 
-    <!-- Add Entry Form -->
-    <div class="section-title"><span>➕ Nhập khoản kiếm được</span></div>
+    <div class="section-title">
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        NHẬP KHOẢN KIẾM ĐƯỢC
+      </span>
+    </div>
     <div class="card">
       <div class="form-tabs">
-        <button class="subtab-btn active" id="modeMesoBtn" onclick="setEntryMode('meso')">💰 Nhập oo (KPI)</button>
-        <button class="subtab-btn" id="modeItemBtn" onclick="setEntryMode('item')">📦 Nhập đồ (ngoài KPI)</button>
+        <button class="subtab-btn active" id="modeMesoBtn" onclick="setEntryMode('meso')">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>
+          NHẬP OO (KPI)
+        </button>
+        <button class="subtab-btn" id="modeItemBtn" onclick="setEntryMode('item')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          NHẬP ĐỒ
+        </button>
       </div>
 
-      <!-- Mode: Meso -->
       <div id="formMeso">
         <div class="quick-chips">
           <button class="chip-btn" onclick="addQuickMeso(1000000)">+1M</button>
@@ -512,10 +639,9 @@
         <div class="form-row">
           <input type="text" id="mesoNote" class="full-w" placeholder="Ghi chú (VD: cày tối, party...)" />
         </div>
-        <button class="primary-btn" onclick="submitMesoEntry()">✅ Lưu khoản oo</button>
+        <button class="primary-btn" onclick="submitMesoEntry()">[ + ] LƯU KHOẢN OO</button>
       </div>
 
-      <!-- Mode: Item -->
       <div id="formItem" style="display:none;">
         <div class="form-row">
           <select id="itemSelect" class="full-w" onchange="onItemSelectChange()"></select>
@@ -527,14 +653,16 @@
           <input type="number" id="itemUnitPrice" style="flex:2;" placeholder="Đơn giá (oo)" min="1" />
           <input type="number" id="itemQty" style="flex:1;" placeholder="SL" min="1" value="1" />
         </div>
-        <button class="primary-btn" onclick="submitItemEntry()">✅ Lưu món đồ</button>
+        <button class="primary-btn" onclick="submitItemEntry()">[ + ] LƯU MÓN ĐỒ</button>
       </div>
     </div>
 
-    <!-- Entries List for Selected Date -->
     <div class="section-title">
-      <span>🧾 Chi tiết ngày đã chọn</span>
-      <button class="danger-btn" onclick="clearDayEntries()">Xóa hết ngày này</button>
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        CHI TIẾT NGÀY
+      </span>
+      <button class="danger-btn" onclick="clearDayEntries()">CLEAR DAY</button>
     </div>
     <div class="entry-list" id="entryList"></div>
   </div>
@@ -545,6 +673,19 @@
       tg.ready();
       tg.expand();
     }
+
+    const SVG_ICONS = {
+      dam: `<svg class="ico ico-lg" viewBox="0 0 24 24"><polygon points="12 2 20 8.5 16 21 8 21 4 8.5 12 2"/><line x1="12" y1="2" x2="12" y2="21"/><line x1="4" y1="8.5" x2="20" y2="8.5"/></svg>`,
+      lech: `<svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>`,
+      locloc: `<svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>`,
+      loc: `<svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`,
+      hong: `<svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 13L2 9z"/><path d="M2 9h20"/></svg>`,
+      cholon: `<svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      fx: `<svg class="ico" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
+      pin: `<svg class="ico" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      box: `<svg class="ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>`,
+      coin: `<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>`
+    };
 
     const STORAGE_KEY = 'mpl_tracker_v1';
     let latestMarketData = null;
@@ -569,22 +710,18 @@
     }
 
     function getVnDateStr(date = new Date()) {
-      const parts = new Intl.DateTimeFormat('en-CA', {
+      return new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Ho_Chi_Minh',
         year: 'numeric',
         month: '2-digit',
         day: '2-digit'
       }).format(date);
-      return parts; // YYYY-MM-DD
     }
 
-    /**
-     * Return { startStr, endStr, days: [{ dateStr, shortLabel }] } for the Thu->Wed week containing refDateStr.
-     */
     function getThuWeekRange(refDateStr) {
       const [y, m, d] = refDateStr.split('-').map(Number);
       const dt = new Date(Date.UTC(y, m - 1, d));
-      const dow = dt.getUTCDay(); // 0=Sun, 4=Thu
+      const dow = dt.getUTCDay();
       const diffToThu = (dow - 4 + 7) % 7;
       const thu = new Date(dt);
       thu.setUTCDate(dt.getUTCDate() - diffToThu);
@@ -594,9 +731,8 @@
       for (let i = 0; i < 7; i++) {
         const cur = new Date(thu);
         cur.setUTCDate(thu.getUTCDate() + i);
-        const str = cur.toISOString().slice(0, 10);
         days.push({
-          dateStr: str,
+          dateStr: cur.toISOString().slice(0, 10),
           shortLabel: dayNames[cur.getUTCDay()],
           dm: `${String(cur.getUTCDate()).padStart(2, '0')}/${String(cur.getUTCMonth() + 1).padStart(2, '0')}`
         });
@@ -674,17 +810,16 @@
 
     function addQuickMeso(val) {
       const el = document.getElementById('mesoAmount');
-      const cur = Number(el.value || 0);
-      el.value = cur + val;
+      el.value = Number(el.value || 0) + val;
     }
 
     function populateItemSelect() {
       const sel = document.getElementById('itemSelect');
       const items = latestMarketData?.items || [];
       const opts = items.map(
-        it => `<option value="${esc(it.id)}" data-price="${it.ok ? it.price : 0}">${esc(it.label)} (${it.ok ? fmtNum(it.price) + ' oo' : 'lỗi giá'})</option>`
+        it => `<option value="${esc(it.id)}" data-price="${it.ok ? it.price : 0}">${esc(it.label)} (${it.ok ? fmtNum(it.price) + ' oo' : 'err'})</option>`
       );
-      opts.push(`<option value="custom" data-price="0">✏️ Đồ khác (tự nhập tên &amp; giá)</option>`);
+      opts.push(`<option value="custom" data-price="0">[custom] Đồ khác (tự nhập)</option>`);
       sel.innerHTML = opts.join('');
       onItemSelectChange();
     }
@@ -793,9 +928,8 @@
 
       document.getElementById('kpiTargetMillion').value = Math.round(store.kpiTarget / 1_000_000);
 
-      // Weekly KPI (Thu -> Wed)
       const week = getThuWeekRange(selectedDate);
-      document.getElementById('kpiWeekRange').textContent = `${week.days[0].dm} → ${week.days[6].dm}`;
+      document.getElementById('kpiWeekRange').textContent = `${week.days[0].dm} -> ${week.days[6].dm}`;
 
       const weekMeso = store.entries
         .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
@@ -810,19 +944,17 @@
       pctBadge.classList.toggle('done', weekMeso >= store.kpiTarget);
       document.getElementById('kpiProgressFill').style.width = `${pct}%`;
       document.getElementById('kpiRemainingText').textContent =
-        remaining > 0 ? `Còn thiếu: ${fmtNum(remaining)} oo` : '🎉 Đã đạt KPI tuần!';
+        remaining > 0 ? `Còn thiếu: ${fmtNum(remaining)} oo` : 'DONE // Đạt KPI tuần';
       document.getElementById('kpiVndText').textContent = `≈ ${fmtNum(ooToVnd(weekMeso))} VNĐ`;
 
-      // Remaining days in week from today (or selectedDate)
       const refForDays = todayStr >= week.startStr && todayStr <= week.endStr ? todayStr : selectedDate;
       const idxInWeek = week.days.findIndex(d => d.dateStr === refForDays);
       const daysLeft = Math.max(1, 7 - (idxInWeek >= 0 ? idxInWeek : 0));
       document.getElementById('kpiPerDayHint').textContent =
         remaining > 0
-          ? `Gợi ý: ~${fmtNum(Math.ceil(remaining / daysLeft))} oo/ngày (${daysLeft} ngày còn lại)`
+          ? `Target/ngày: ~${fmtNum(Math.ceil(remaining / daysLeft))} oo (${daysLeft}d còn lại)`
           : `Vượt KPI: +${fmtNum(weekMeso - store.kpiTarget)} oo`;
 
-      // 7-day strip
       document.getElementById('weekStrip').innerHTML = week.days
         .map(d => {
           const dayMeso = store.entries
@@ -837,7 +969,6 @@
         })
         .join('');
 
-      // Selected day summary
       const dayEntries = store.entries.filter(e => e.date === selectedDate);
       const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
       const dayItems = dayEntries.filter(e => e.type === 'item').reduce((s, e) => s + e.amount, 0);
@@ -850,10 +981,9 @@
       document.getElementById('dayTotalOo').textContent = `${fmtNum(dayTotal)} oo`;
       document.getElementById('dayTotalVnd').textContent = `≈ ${fmtNum(ooToVnd(dayTotal))} VNĐ`;
 
-      // Entry list
       const listEl = document.getElementById('entryList');
       if (dayEntries.length === 0) {
-        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:13px;">Chưa có khoản nào trong ngày ${esc(selectedDate)}.</div>`;
+        listEl.innerHTML = `<div class="card" style="font-family:var(--mono);text-align:center;color:var(--muted);font-size:12px;">[ empty: ${esc(selectedDate)} ]</div>`;
       } else {
         listEl.innerHTML = [...dayEntries]
           .reverse()
@@ -862,15 +992,15 @@
             return `
               <div class="entry-item">
                 <div class="entry-left">
-                  <div class="entry-title">${isMeso ? '💰' : '📦'} ${esc(e.label)}</div>
+                  <div class="entry-title">${isMeso ? SVG_ICONS.coin : SVG_ICONS.box} ${esc(e.label)}</div>
                   <div class="entry-sub">
-                    <span class="badge ${isMeso ? 'up' : 'amber'}">${isMeso ? 'Tính KPI' : 'Ngoài KPI'}</span>
-                    • ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
+                    <span class="badge ${isMeso ? 'up' : 'amber'}">${isMeso ? 'KPI' : 'NON-KPI'}</span>
+                    · ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
                   </div>
                 </div>
                 <div class="entry-right">
                   <b style="font-size:13px;">${fmtNum(e.amount)} oo</b>
-                  <button class="danger-btn" onclick="deleteEntry(${e.id})">✕</button>
+                  <button class="danger-btn" onclick="deleteEntry(${e.id})">DEL</button>
                 </div>
               </div>
             `;
@@ -891,11 +1021,11 @@
         .reduce((s, e) => s + e.amount, 0);
 
       const text = [
-        `📅 TỔNG KẾT NGÀY ${selectedDate}`,
-        `• oo cày được (KPI): ${fmtNum(dayMeso)} oo (≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ)`,
-        `• Đồ nhặt được: ${fmtNum(dayItems)} oo (≈ ${fmtNum(ooToVnd(dayItems))} VNĐ)`,
-        `• Tổng thu nhập ngày: ${fmtNum(dayMeso + dayItems)} oo (≈ ${fmtNum(ooToVnd(dayMeso + dayItems))} VNĐ)`,
-        `🎯 KPI tuần (${week.days[0].dm}→${week.days[6].dm}): ${fmtNum(weekMeso)} / ${fmtNum(store.kpiTarget)} oo (${((weekMeso / store.kpiTarget) * 100).toFixed(1)}%)`
+        `[TỔNG KẾT NGÀY ${selectedDate}]`,
+        `- oo cày (KPI): ${fmtNum(dayMeso)} oo (≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ)`,
+        `- Đồ nhặt: ${fmtNum(dayItems)} oo (≈ ${fmtNum(ooToVnd(dayItems))} VNĐ)`,
+        `- Tổng ngày: ${fmtNum(dayMeso + dayItems)} oo (≈ ${fmtNum(ooToVnd(dayMeso + dayItems))} VNĐ)`,
+        `- KPI tuần (${week.days[0].dm}->${week.days[6].dm}): ${fmtNum(weekMeso)} / ${fmtNum(store.kpiTarget)} oo (${((weekMeso / store.kpiTarget) * 100).toFixed(1)}%)`
       ].join('\n');
 
       navigator.clipboard?.writeText(text).then(
@@ -911,42 +1041,42 @@
         minute: '2-digit',
         second: '2-digit'
       });
-      document.getElementById('updatedAt').textContent = `Cập nhật lúc ${updated} • Tự làm mới 30s`;
+      document.getElementById('updatedAt').textContent = `SYNC ${updated} · AUTO 30S`;
 
       let fxHtml = '';
       if (data.fx?.ok) {
         const pct = fmtPct(data.fx.changeRate);
         fxHtml = `
-          <div class="section-title">💱 Quy đổi tỷ giá (soso)</div>
+          <div class="section-title"><span class="section-label">${SVG_ICONS.fx} QUY ĐỔI TỶ GIÁ (SOSO)</span></div>
           <div class="card fx-card">
             <div class="fx-main">
               <div>
-                <div style="font-size:12px;color:var(--muted);">1,000,000 oo</div>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--muted);">1,000,000 oo</div>
                 <div class="fx-vnd">≈ ${fmtNum(data.fx.pricePer1MVnd)} VNĐ</div>
               </div>
               <span class="badge ${pct.cls}">${pct.text}</span>
             </div>
             <div class="fx-sub">
-              <span>Mốc 100M oo: <b>${fmtNum(data.fx.pricePer100MKrw)} KRW</b></span>
+              <span>100M oo: <b>${fmtNum(data.fx.pricePer100MKrw)} KRW</b></span>
               <span>1 KRW ≈ ${data.fx.krwToVnd.toFixed(2)} VNĐ</span>
             </div>
           </div>
         `;
       } else {
-        fxHtml = `<div class="section-title">💱 Quy đổi tỷ giá</div><div class="card error-text">❌ ${esc(data.fx?.error)}</div>`;
+        fxHtml = `<div class="section-title"><span class="section-label">${SVG_ICONS.fx} QUY ĐỔI TỶ GIÁ</span></div><div class="card error-text">ERR: ${esc(data.fx?.error)}</div>`;
       }
 
       let areaHtml = '';
       const a = data.area;
       if (a?.ok) {
         const tradeText = a.lastTrade
-          ? `${fmtNum(a.lastTrade.price)} oo (${a.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán'} • ${fmtVnTime(a.lastTrade.time)})`
+          ? `${fmtNum(a.lastTrade.price)} oo (${a.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán'} · ${fmtVnTime(a.lastTrade.time)})`
           : `${fmtNum(a.latestPrice)} oo`;
         const avgText = a.avg24hPrice ? `TB ${a.sampleHours}h: ${fmtNum(a.avg24hPrice)} oo` : '';
         areaHtml = `
-          <div class="section-title">📍 Chỉ số khu vực</div>
+          <div class="section-title"><span class="section-label">${SVG_ICONS.pin} CHỈ SỐ KHU VỰC</span></div>
           <div class="card area-row">
-            <div class="icon-box"><img src="${esc(a.icon)}" alt="area" /></div>
+            <div class="icon-box">${SVG_ICONS.cholon}</div>
             <div class="area-info">
               <div class="area-top">
                 <span class="area-name">${esc(a.name)}</span>
@@ -954,18 +1084,19 @@
               </div>
               <div class="area-meta">
                 <span>Vừa GD: ${esc(tradeText)}</span>
-                ${avgText ? `<span>• ${esc(avgText)}</span>` : ''}
+                ${avgText ? `<span>· ${esc(avgText)}</span>` : ''}
               </div>
             </div>
           </div>
         `;
       } else {
-        areaHtml = `<div class="section-title">📍 Chỉ số khu vực</div><div class="card error-text">❌ ${esc(a?.error)}</div>`;
+        areaHtml = `<div class="section-title"><span class="section-label">${SVG_ICONS.pin} CHỈ SỐ KHU VỰC</span></div><div class="card error-text">ERR: ${esc(a?.error)}</div>`;
       }
 
       const itemCards = (data.items || [])
         .map(it => {
-          const iconHtml = it.icon ? `<div class="icon-box"><img src="${esc(it.icon)}" alt="${esc(it.alias)}" /></div>` : '';
+          const svg = SVG_ICONS[it.alias] || SVG_ICONS.box;
+          const iconHtml = `<div class="icon-box">${svg}</div>`;
           if (it.ok) {
             const pct = fmtPct(it.changePercent);
             return `
@@ -987,7 +1118,7 @@
               ${iconHtml}
               <div class="item-mid">
                 <div class="item-name">${esc(it.label)}</div>
-                <div class="error-text">❌ ${esc(it.error)}</div>
+                <div class="error-text">ERR: ${esc(it.error)}</div>
               </div>
             </div>
           `;
@@ -997,7 +1128,7 @@
       document.getElementById('content').innerHTML = `
         ${fxHtml}
         ${areaHtml}
-        <div class="section-title">📦 Danh mục theo dõi</div>
+        <div class="section-title"><span class="section-label">${SVG_ICONS.box} DANH MỤC THEO DÕI</span></div>
         <div class="item-list">${itemCards}</div>
       `;
     }
@@ -1006,7 +1137,7 @@
       const btn = document.getElementById('refreshBtn');
       const label = document.getElementById('btnLabel');
       btn.disabled = true;
-      label.textContent = 'Đang tải...';
+      label.textContent = 'SYNC...';
       try {
         const res = await fetch(`/api/prices${force ? '?force=1' : ''}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1016,10 +1147,10 @@
         populateItemSelect();
         renderKpi();
       } catch (err) {
-        document.getElementById('content').innerHTML = `<div class="card error-text">❌ Lỗi tải dữ liệu: ${esc(err.message)}</div>`;
+        document.getElementById('content').innerHTML = `<div class="card error-text">ERR: ${esc(err.message)}</div>`;
       } finally {
         btn.disabled = false;
-        label.textContent = 'Làm mới';
+        label.textContent = 'SYNC';
       }
     }
 
