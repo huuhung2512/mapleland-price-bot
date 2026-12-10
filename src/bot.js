@@ -27,11 +27,10 @@ export const BOT_COMMANDS = [
   { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
 ];
 
-const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.vercel.app/?v=2';
+const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.vercel.app/?v=3';
 
 const MAIN_KEYBOARD = {
   keyboard: [
-    [{ text: '📱 Mở Bảng Giá (Mini App)', web_app: { url: MINI_APP_URL } }],
     [{ text: '📊 Báo giá tổng hợp' }, { text: '💱 Tỷ giá (soso)' }],
     [{ text: '📍 Chợ lớn' }, { text: '💎 Chiến viên đa' }],
     [{ text: '🧢 Lếch đầu bếch' }, { text: '✨ Lắc đầu bắc Pre' }],
@@ -251,9 +250,13 @@ export function createPriceBot(token, { serverless = false } = {}) {
   bot.command(['start', 'help'], async ctx => {
     const isPrivate = ctx.chat?.type === 'private';
     if (isPrivate) {
-      return ctx.reply(HELP_TEXT, {
+      await ctx.reply(HELP_TEXT, {
         parse_mode: 'HTML',
         reply_markup: MAIN_KEYBOARD
+      });
+      return ctx.reply('📱 Bấm nút bên dưới để mở **Mini App** (có đồng bộ & Admin):', {
+        parse_mode: 'Markdown',
+        reply_markup: new InlineKeyboard().webApp('📱 Mở Bảng Giá (Mini App)', MINI_APP_URL)
       });
     }
     return ctx.reply(HELP_TEXT, {
