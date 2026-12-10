@@ -95,9 +95,9 @@
     .refresh-btn:active { transform: scale(0.96); }
     .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+    /* Top Navigation Tabs */
     .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      display: flex;
       gap: 6px;
       background: var(--card);
       border: 1px solid var(--border);
@@ -106,6 +106,7 @@
       margin-bottom: 16px;
     }
     .tab-btn {
+      flex: 1;
       font-family: var(--mono);
       border: 1px solid transparent;
       background: transparent;
@@ -528,6 +529,10 @@
       <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
       CÀY &amp; KPI
     </button>
+    <button class="tab-btn" id="tabBtnAdmin" style="display:none;" onclick="switchTab('admin')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      ADMIN
+    </button>
   </div>
 
   <!-- TAB 1: REALTIME PRICES -->
@@ -667,6 +672,21 @@
     <div class="entry-list" id="entryList"></div>
   </div>
 
+  <!-- TAB 3: ADMIN MONITOR (OWNER ONLY) -->
+  <div class="tab-pane" id="paneAdmin">
+    <div class="section-title">
+      <span class="section-label">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        USER ACTIVITY MONITOR
+      </span>
+      <button class="secondary-btn" onclick="loadAdminUsers()">REFRESH</button>
+    </div>
+    <div id="adminSummary" class="card" style="margin-bottom:10px;font-family:var(--mono);font-size:12px;">
+      [ loading users... ]
+    </div>
+    <div class="entry-list" id="adminUserList"></div>
+  </div>
+
   <script>
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -687,9 +707,16 @@
       coin: `<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>`
     };
 
+    const ADMIN_ID = 1425343976;
     const STORAGE_KEY = 'mpl_tracker_v1';
     let latestMarketData = null;
     let entryMode = 'meso';
+    let expandedAdminUserId = null;
+    let adminUsersCache = [];
+
+    if (tg?.initDataUnsafe?.user?.id === ADMIN_ID) {
+      document.getElementById('tabBtnAdmin').style.display = 'flex';
+    }
 
     function loadStore() {
       try {
@@ -707,6 +734,130 @@
 
     function saveStore(store) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      syncTrackerToCloud(store);
+    }
+
+    async function syncTrackerFromCloud() {
+      if (!tg?.initData) return;
+      try {
+        const res = await fetch('/api/tracker', {
+          headers: { 'X-Telegram-Init-Data': tg.initData }
+        });
+        if (!res.ok) return;
+        const cloud = await res.json();
+        const local = loadStore();
+        // If cloud has entries or local is empty, prefer cloud; if local has entries and cloud is empty, push local up
+        if ((cloud.entries && cloud.entries.length > 0) || local.entries.length === 0) {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ kpiTarget: cloud.kpiTarget || 60_000_000, entries: cloud.entries || [] })
+          );
+          renderKpi();
+        } else {
+          await syncTrackerToCloud(local);
+        }
+      } catch {}
+    }
+
+    async function syncTrackerToCloud(store) {
+      if (!tg?.initData) return;
+      try {
+        await fetch('/api/tracker', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Telegram-Init-Data': tg.initData
+          },
+          body: JSON.stringify(store)
+        });
+      } catch {}
+    }
+
+    function toggleAdminUser(uid) {
+      expandedAdminUserId = expandedAdminUserId === uid ? null : uid;
+      renderAdminUsers(adminUsersCache);
+    }
+
+    function renderAdminUsers(users) {
+      const todayStr = getVnDateStr();
+      const week = getThuWeekRange(todayStr);
+
+      document.getElementById('adminSummary').innerHTML =
+        `TOTAL USERS: <b style="color:var(--neon);">${users.length}</b> · WEEK: <span style="color:var(--cyan);">${week.days[0].dm} -> ${week.days[6].dm}</span>`;
+
+      const listEl = document.getElementById('adminUserList');
+      if (users.length === 0) {
+        listEl.innerHTML = `<div class="card" style="font-family:var(--mono);color:var(--muted);font-size:12px;">[ chưa có user nào ]</div>`;
+        return;
+      }
+
+      listEl.innerHTML = users
+        .map(u => {
+          const p = u.profile || {};
+          const fullName = [p.firstName, p.lastName].filter(Boolean).join(' ') || `User ${p.id}`;
+          const uname = p.username ? `@${p.username}` : `ID:${p.id}`;
+          const entries = Array.isArray(u.entries) ? u.entries : [];
+          const target = u.kpiTarget || 60_000_000;
+          const weekMeso = entries
+            .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
+            .reduce((s, e) => s + e.amount, 0);
+          const pct = ((weekMeso / target) * 100).toFixed(1);
+          const isOpen = expandedAdminUserId === p.id;
+
+          let detailHtml = '';
+          if (isOpen) {
+            const recent = [...entries].reverse().slice(0, 20);
+            detailHtml =
+              recent.length === 0
+                ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);">[ chưa nhập khoản nào ]</div>`
+                : `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:5px;">` +
+                  recent
+                    .map(
+                      e =>
+                        `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">` +
+                        `<span>[${esc(e.date)}] ${e.type === 'meso' ? 'KPI' : 'ITEM'} · ${esc(e.label)}</span>` +
+                        `<b style="color:${e.type === 'meso' ? 'var(--neon)' : 'var(--amber)'};">${fmtNum(e.amount)} oo</b>` +
+                        `</div>`
+                    )
+                    .join('') +
+                  `</div>`;
+          }
+
+          return `
+            <div class="card" style="cursor:pointer;" onclick="toggleAdminUser(${p.id})">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:700;">${esc(fullName)} <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);">${esc(uname)}</span></div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px;">
+                    Last: ${esc(fmtVnTime(p.lastSeenAt))} · Entries: ${entries.length}
+                  </div>
+                </div>
+                <div style="text-align:right;font-family:var(--mono);">
+                  <div style="font-size:13px;font-weight:700;color:var(--neon);">${fmtShortM(weekMeso)} / ${fmtShortM(target)}</div>
+                  <div style="font-size:11px;color:var(--muted);">${pct}% KPI</div>
+                </div>
+              </div>
+              ${detailHtml}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadAdminUsers() {
+      if (!tg?.initData) return;
+      document.getElementById('adminSummary').textContent = '[ syncing users... ]';
+      try {
+        const res = await fetch('/api/admin', {
+          headers: { 'X-Telegram-Init-Data': tg.initData }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        adminUsersCache = data.users || [];
+        renderAdminUsers(adminUsersCache);
+      } catch (err) {
+        document.getElementById('adminSummary').innerHTML = `<span class="error-text">ERR: ${esc(err.message)}</span>`;
+      }
     }
 
     function getVnDateStr(date = new Date()) {
@@ -790,9 +941,12 @@
     function switchTab(tab) {
       document.getElementById('tabBtnPrices').classList.toggle('active', tab === 'prices');
       document.getElementById('tabBtnKpi').classList.toggle('active', tab === 'kpi');
+      document.getElementById('tabBtnAdmin').classList.toggle('active', tab === 'admin');
       document.getElementById('panePrices').classList.toggle('active', tab === 'prices');
       document.getElementById('paneKpi').classList.toggle('active', tab === 'kpi');
+      document.getElementById('paneAdmin').classList.toggle('active', tab === 'admin');
       if (tab === 'kpi') renderKpi();
+      if (tab === 'admin') loadAdminUsers();
     }
 
     function setEntryMode(mode) {
@@ -1155,6 +1309,7 @@
     }
 
     setToday();
+    syncTrackerFromCloud();
     loadPrices(false);
     setInterval(() => loadPrices(false), 30000);
   </script>

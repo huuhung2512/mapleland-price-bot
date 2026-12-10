@@ -5,6 +5,12 @@
     },
     "api/prices.js": {
       "maxDuration": 30
+    },
+    "api/tracker.js": {
+      "maxDuration": 15
+    },
+    "api/admin.js": {
+      "maxDuration": 15
     }
   }
 }
