@@ -30,18 +30,9 @@ export const BOT_COMMANDS = [
 const MAIN_KEYBOARD = {
   keyboard: [
     [{ text: '📊 Báo giá tổng hợp' }, { text: '💱 Tỷ giá (soso)' }],
-    [
-      { text: 'Chợ lớn', icon_custom_emoji_id: '6111453057336223377' },
-      { text: 'Chiến viên đa', icon_custom_emoji_id: '6111389904137101932' }
-    ],
-    [
-      { text: 'Lếch đầu bếch', icon_custom_emoji_id: '6111467308037709820' },
-      { text: 'Lắc đầu bắc Pre', icon_custom_emoji_id: '6111453057336223376' }
-    ],
-    [
-      { text: 'Lắc đầu bắc', icon_custom_emoji_id: '6111500104407982196' },
-      { text: 'Bink sờ ton', icon_custom_emoji_id: '6111908465603519833' }
-    ]
+    [{ text: '📍 Chợ lớn' }, { text: '💎 Chiến viên đa' }],
+    [{ text: '🧢 Lếch đầu bếch' }, { text: '✨ Lắc đầu bắc Pre' }],
+    [{ text: '🗡 Lắc đầu bắc' }, { text: '🔮 Bink sờ ton' }]
   ],
   resize_keyboard: true,
   is_persistent: true
