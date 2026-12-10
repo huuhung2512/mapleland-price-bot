@@ -392,6 +392,8 @@
       padding: 9px 10px;
       font-size: 12.5px;
       outline: none;
+      min-width: 0;
+      max-width: 100%;
     }
     input:focus, select:focus { border-color: var(--neon); }
     .full-w { width: 100%; }
@@ -665,6 +667,9 @@
         <div class="form-row">
           <input type="number" id="mesoBalance" class="full-w" placeholder="Nhập số dư oo hiện tại (VD: 2249540)" min="0" oninput="updateBalancePreview()" />
         </div>
+        <div class="form-row">
+          <input type="number" id="soldItemOffset" class="full-w" placeholder="Tiền bán đồ có trong số dư này (trừ khỏi KPI, bỏ trống nếu 0)" min="0" oninput="updateBalancePreview()" />
+        </div>
         <div id="balancePreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-bottom:8px;min-height:16px;"></div>
         <label style="display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;cursor:pointer;">
           <input type="checkbox" id="isBaselineCheck" onchange="updateBalancePreview()" style="width:auto;padding:0;" />
@@ -684,8 +689,8 @@
           <input type="text" id="customItemName" class="full-w" placeholder="Tên món đồ tùy chọn" />
         </div>
         <div class="form-row">
-          <input type="number" id="itemUnitPrice" style="flex:2;" placeholder="Đơn giá (oo)" min="1" />
-          <input type="number" id="itemQty" style="flex:1;" placeholder="SL" min="1" value="1" />
+          <input type="number" id="itemUnitPrice" style="flex:2;width:0;" placeholder="Đơn giá (oo)" min="1" />
+          <input type="number" id="itemQty" style="flex:1;width:0;" placeholder="SL" min="1" value="1" />
         </div>
         <button class="primary-btn" onclick="submitItemEntry()">[ + ] LƯU MÓN ĐỒ</button>
       </div>
@@ -1104,6 +1109,7 @@
       const prevEl = document.getElementById('balancePreview');
       const isBase = document.getElementById('isBaselineCheck').checked;
       const rawVal = document.getElementById('mesoBalance').value;
+      const offset = Math.max(0, Number(document.getElementById('soldItemOffset')?.value || 0));
 
       if (prev) {
         lastEl.textContent = `${fmtNum(prev.balance)} oo (${prev.date})`;
@@ -1126,14 +1132,18 @@
         prevEl.style.color = 'var(--cyan)';
         prevEl.textContent = isBase
           ? `Đặt mốc mới: ${fmtNum(bal)} oo (+0 oo KPI)`
-          : `Chưa có mốc trước -> tính +${fmtNum(bal)} oo (hoặc tick "Đặt làm mốc ban đầu")`;
+          : `Chưa có mốc trước -> tính +${fmtNum(Math.max(0, bal - offset))} oo (hoặc tick "Đặt làm mốc ban đầu")`;
         return;
       }
 
-      const diff = bal - prev.balance;
-      const sign = diff >= 0 ? '+' : '';
-      prevEl.style.color = diff >= 0 ? 'var(--neon)' : 'var(--red)';
-      prevEl.textContent = `Chênh lệch: ${sign}${fmtNum(diff)} oo (≈ ${sign}${fmtNum(ooToVnd(diff))} VNĐ)`;
+      const rawDiff = bal - prev.balance;
+      const kpiDiff = rawDiff - offset;
+      const sign = kpiDiff >= 0 ? '+' : '';
+      prevEl.style.color = kpiDiff >= 0 ? 'var(--neon)' : 'var(--red)';
+      prevEl.textContent =
+        offset > 0
+          ? `Tổng tăng: ${fmtNum(rawDiff)} oo | Trừ bán đồ ${fmtNum(offset)} -> KPI: ${sign}${fmtNum(kpiDiff)} oo`
+          : `Chênh lệch KPI: ${sign}${fmtNum(kpiDiff)} oo (≈ ${sign}${fmtNum(ooToVnd(kpiDiff))} VNĐ)`;
     }
 
     function populateItemSelect() {
@@ -1160,6 +1170,7 @@
     function submitMesoEntry() {
       const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
       const bal = Number(document.getElementById('mesoBalance').value);
+      const offset = Math.max(0, Number(document.getElementById('soldItemOffset')?.value || 0));
       const isBase = document.getElementById('isBaselineCheck').checked;
       const note = document.getElementById('mesoNote').value.trim();
 
@@ -1170,14 +1181,18 @@
 
       const store = loadStore();
       const prev = getLatestBalanceEntry(store);
-      let delta = bal;
+      let delta = Math.max(0, bal - offset);
       if (isBase) {
         delta = 0;
       } else if (prev) {
-        delta = bal - prev.balance;
+        delta = bal - prev.balance - offset;
       }
 
-      const defaultLabel = isBase ? `Mốc: ${fmtNum(bal)} oo` : `Số dư: ${fmtNum(bal)} oo`;
+      const defaultLabel = isBase
+        ? `Mốc: ${fmtNum(bal)} oo`
+        : offset > 0
+          ? `Số dư: ${fmtNum(bal)} oo (trừ bán đồ ${fmtNum(offset)})`
+          : `Số dư: ${fmtNum(bal)} oo`;
 
       store.entries.push({
         id: Date.now() + Math.random(),
@@ -1192,9 +1207,35 @@
 
       saveStore(store);
       document.getElementById('mesoBalance').value = '';
+      if (document.getElementById('soldItemOffset')) document.getElementById('soldItemOffset').value = '';
       document.getElementById('mesoNote').value = '';
       document.getElementById('isBaselineCheck').checked = false;
       renderKpi();
+    }
+
+    function markItemSoldToBalance(itemId) {
+      const store = loadStore();
+      const item = store.entries.find(e => e.id === itemId && e.type === 'item');
+      if (!item || item.soldToBalance) return;
+
+      const prev = getLatestBalanceEntry(store);
+      const newBalance = (prev ? prev.balance : 0) + item.amount;
+      item.soldToBalance = true;
+
+      store.entries.push({
+        id: Date.now() + Math.random(),
+        date: getVnDateStr(),
+        type: 'meso',
+        balance: Math.round(newBalance),
+        isBaseline: true,
+        label: `Bán đồ (${item.label}) -> +mốc`,
+        amount: 0,
+        createdAt: new Date().toISOString()
+      });
+
+      saveStore(store);
+      renderKpi();
+      showToast(`Đã cộng +${fmtNum(item.amount)} oo vào mốc (0 KPI)`);
     }
 
     function submitItemEntry() {
@@ -1400,17 +1441,27 @@
           .reverse()
           .map(e => {
             const isMeso = e.type === 'meso';
+            const sellBtn =
+              !isMeso && !e.soldToBalance
+                ? `<button class="secondary-btn" style="padding:4px 7px;font-size:10.5px;border-color:rgba(56,189,248,0.4);color:var(--cyan);" onclick="markItemSoldToBalance(${e.id})">ĐÃ BÁN</button>`
+                : '';
+            const statusBadge = isMeso
+              ? `<span class="badge up">KPI</span>`
+              : e.soldToBalance
+                ? `<span class="badge flat">ĐÃ BÁN</span>`
+                : `<span class="badge amber">CHƯA BÁN</span>`;
             return `
               <div class="entry-item">
                 <div class="entry-left">
                   <div class="entry-title">${isMeso ? SVG_ICONS.coin : SVG_ICONS.box} ${esc(e.label)}</div>
                   <div class="entry-sub">
-                    <span class="badge ${isMeso ? 'up' : 'amber'}">${isMeso ? 'KPI' : 'NON-KPI'}</span>
+                    ${statusBadge}
                     · ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
                   </div>
                 </div>
                 <div class="entry-right">
                   <b style="font-size:13px;">${fmtNum(e.amount)} oo</b>
+                  ${sellBtn}
                   <button class="danger-btn" onclick="deleteEntry(${e.id})">DEL</button>
                 </div>
               </div>
