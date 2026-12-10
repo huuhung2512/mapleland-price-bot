@@ -1,4 +1,4 @@
-import { Bot, InlineKeyboard, Keyboard } from 'grammy';
+import { Bot, InlineKeyboard } from 'grammy';
 import { loadConfig, saveConfig } from './config.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
@@ -27,30 +27,43 @@ export const BOT_COMMANDS = [
   { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
 ];
 
-const MAIN_KEYBOARD = new Keyboard()
-  .text('📊 Báo giá tổng hợp')
-  .text('💱 Tỷ giá (soso)')
-  .row()
-  .text('📍 Chợ lớn')
-  .text('💎 Chiến viên đa')
-  .row()
-  .text('🧢 Lếch đầu bếch')
-  .text('✨ Lắc đầu bắc Pre')
-  .row()
-  .text('🗡 Lắc đầu bắc')
-  .text('🔮 Bink sờ ton')
-  .resized()
-  .persistent();
+const MAIN_KEYBOARD = {
+  keyboard: [
+    [{ text: '📊 Báo giá tổng hợp' }, { text: '💱 Tỷ giá (soso)' }],
+    [
+      { text: 'Chợ lớn', icon_custom_emoji_id: '6111453057336223377' },
+      { text: 'Chiến viên đa', icon_custom_emoji_id: '6111389904137101932' }
+    ],
+    [
+      { text: 'Lếch đầu bếch', icon_custom_emoji_id: '6111467308037709820' },
+      { text: 'Lắc đầu bắc Pre', icon_custom_emoji_id: '6111453057336223376' }
+    ],
+    [
+      { text: 'Lắc đầu bắc', icon_custom_emoji_id: '6111500104407982196' },
+      { text: 'Bink sờ ton', icon_custom_emoji_id: '6111908465603519833' }
+    ]
+  ],
+  resize_keyboard: true,
+  is_persistent: true
+};
 
 const TEXT_SHORTCUTS = {
   '📊 báo giá tổng hợp': { type: 'check' },
+  'báo giá tổng hợp': { type: 'check' },
   '💱 tỷ giá (soso)': { type: 'soso' },
+  'tỷ giá (soso)': { type: 'soso' },
   '📍 chợ lớn': { type: 'map' },
+  'chợ lớn': { type: 'map' },
   '💎 chiến viên đa': { type: 'alias', key: 'dam' },
+  'chiến viên đa': { type: 'alias', key: 'dam' },
   '🧢 lếch đầu bếch': { type: 'alias', key: 'lech' },
+  'lếch đầu bếch': { type: 'alias', key: 'lech' },
   '✨ lắc đầu bắc pre': { type: 'alias', key: 'locloc' },
+  'lắc đầu bắc pre': { type: 'alias', key: 'locloc' },
   '🗡 lắc đầu bắc': { type: 'alias', key: 'loc' },
-  '🔮 bink sờ ton': { type: 'alias', key: 'hong' }
+  'lắc đầu bắc': { type: 'alias', key: 'loc' },
+  '🔮 bink sờ ton': { type: 'alias', key: 'hong' },
+  'bink sờ ton': { type: 'alias', key: 'hong' }
 };
 
 const MAP_ICON_URL = 'https://maplestory.io/api/gms/188/mob/8200001/icon?resize=3';
@@ -149,12 +162,12 @@ export function createPriceBot(token, { serverless = false } = {}) {
     `📊 <b>REALTIME PRICE MONITOR</b>`,
     ``,
     `<blockquote>` +
-      `🔹 <code>dam</code> — chiến viên đa\n` +
-      `🔹 <code>lech</code> — lếch đầu bếch\n` +
-      `🔹 <code>locloc</code> — lắc đầu bắc premium\n` +
-      `🔹 <code>loc</code> — lắc đầu bắc\n` +
-      `🔹 <code>hong</code> — bink sờ ton\n` +
-      `🔹 <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ` +
+      `<tg-emoji emoji-id="6111389904137101932">💎</tg-emoji> <code>dam</code> — chiến viên đa\n` +
+      `<tg-emoji emoji-id="6111467308037709820">🧢</tg-emoji> <code>lech</code> — lếch đầu bếch\n` +
+      `<tg-emoji emoji-id="6111453057336223376">✨</tg-emoji> <code>locloc</code> — lắc đầu bắc premium\n` +
+      `<tg-emoji emoji-id="6111500104407982196">🗡</tg-emoji> <code>loc</code> — lắc đầu bắc\n` +
+      `<tg-emoji emoji-id="6111908465603519833">🔮</tg-emoji> <code>hong</code> — bink sờ ton\n` +
+      `💱 <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ` +
       `</blockquote>`,
     ``,
     `📌 Chọn nút bên dưới hoặc gõ <code>/check</code>, <code>/map</code> để xem giá ngay!`

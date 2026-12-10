@@ -36,6 +36,21 @@ export function formatVnTime(isoStr) {
   });
 }
 
+const CUSTOM_EMOJIS = {
+  dam: { id: '6111389904137101932', fallback: '💎' },
+  lech: { id: '6111467308037709820', fallback: '🧢' },
+  locloc: { id: '6111453057336223376', fallback: '✨' },
+  loc: { id: '6111500104407982196', fallback: '🗡' },
+  hong: { id: '6111908465603519833', fallback: '🔮' },
+  cholon: { id: '6111453057336223377', fallback: '📍' }
+};
+
+function tgEmoji(key) {
+  const entry = CUSTOM_EMOJIS[key];
+  if (!entry) return '🔹';
+  return `<tg-emoji emoji-id="${entry.id}">${entry.fallback}</tg-emoji>`;
+}
+
 /**
  * Format a full realtime price report with Telegram blockquote cards.
  */
@@ -55,14 +70,15 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
   } else {
     for (const res of itemResults) {
       const tag = res.alias ? `[<b>${escapeHtml(res.alias)}</b>] ` : '';
+      const icon = res.alias ? tgEmoji(res.alias) : '🔹';
       if (res.status === 'fulfilled') {
         const it = res.value;
         const label = res.displayName || it.name;
         itemLines.push(
-          `🔹 ${tag}<b>${escapeHtml(label)}</b>: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
+          `${icon} ${tag}<b>${escapeHtml(label)}</b>: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
         );
       } else {
-        itemLines.push(`🔹 ${tag}Mã <code>${escapeHtml(res.id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
+        itemLines.push(`${icon} ${tag}Mã <code>${escapeHtml(res.id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
       }
     }
   }
@@ -71,7 +87,7 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
   const mapLines = [];
   if (mapResult.status === 'fulfilled') {
     const m = mapResult.value;
-    mapLines.push(`📍 <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
+    mapLines.push(`${tgEmoji('cholon')} <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
     if (m.lastTrade) {
       const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
       mapLines.push(
@@ -122,7 +138,7 @@ export function formatMesoCard(g) {
 }
 
 export function formatMapCard(m, shownMap) {
-  const inner = [`📍 Khu vực: <b>${escapeHtml(shownMap)}</b>`];
+  const inner = [`${tgEmoji('cholon')} Khu vực: <b>${escapeHtml(shownMap)}</b>`];
   if (m.lastTrade) {
     const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
     inner.push(
@@ -137,6 +153,7 @@ export function formatMapCard(m, shownMap) {
 }
 
 export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels) {
+  const icon = tgEmoji(aliasKey);
   const inner = [];
   for (let i = 0; i < results.length; i++) {
     const res = results[i];
@@ -145,10 +162,10 @@ export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels) {
       const it = res.value;
       const name = itemLabels?.[id] || it.name;
       inner.push(
-        `🔹 <b>${escapeHtml(name)}</b>\n💵 Giá: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
+        `${icon} <b>${escapeHtml(name)}</b>\n💵 Giá: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
       );
     } else {
-      inner.push(`🔹 Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
+      inner.push(`${icon} Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
     }
   }
   return [
