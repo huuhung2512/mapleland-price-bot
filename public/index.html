@@ -18,31 +18,25 @@
       --red: #ef4444;
       --red-bg: rgba(239, 68, 68, 0.14);
       --blue-bg: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 14px 14px 28px;
+      padding: 14px 14px 32px;
       line-height: 1.4;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
-    .title-wrap h1 {
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .subtitle {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .title-wrap h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .refresh-btn {
       background: #2563eb;
       color: #fff;
@@ -60,15 +54,46 @@
     .refresh-btn:active { transform: scale(0.96); }
     .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
+    /* Top Navigation Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
     .section-title {
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--muted);
-      margin: 16px 0 8px;
+      margin: 14px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-
     .card {
       background: var(--card);
       border: 1px solid var(--card-border);
@@ -76,6 +101,7 @@
       padding: 13px 14px;
     }
 
+    /* Price Tab Styles */
     .fx-card {
       background: linear-gradient(135deg, #1e293b 0%, #0f2942 100%);
       border-color: #2563eb66;
@@ -86,11 +112,7 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .fx-vnd {
-      font-size: 22px;
-      font-weight: 800;
-      color: #4ade80;
-    }
+    .fx-vnd { font-size: 22px; font-weight: 800; color: #4ade80; }
     .fx-sub {
       font-size: 12px;
       color: var(--muted);
@@ -100,12 +122,7 @@
       flex-wrap: wrap;
       gap: 6px;
     }
-
-    .area-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .area-row { display: flex; align-items: center; gap: 12px; }
     .icon-box {
       width: 44px;
       height: 44px;
@@ -117,19 +134,9 @@
       justify-content: center;
       flex-shrink: 0;
     }
-    .icon-box img {
-      width: 34px;
-      height: 34px;
-      object-fit: contain;
-      image-rendering: pixelated;
-    }
+    .icon-box img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
     .area-info { flex: 1; min-width: 0; }
-    .area-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
+    .area-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .area-name { font-size: 15px; font-weight: 700; }
     .area-price { font-size: 16px; font-weight: 700; color: var(--accent); }
     .area-meta {
@@ -140,17 +147,8 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-
-    .item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-    .item-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .item-list { display: flex; flex-direction: column; gap: 9px; }
+    .item-row { display: flex; align-items: center; gap: 12px; }
     .item-mid { flex: 1; min-width: 0; }
     .item-name {
       font-size: 14px;
@@ -183,20 +181,231 @@
     .badge.up { background: var(--green-bg); color: var(--green); }
     .badge.down { background: var(--red-bg); color: var(--red); }
     .badge.flat { background: rgba(148, 163, 184, 0.14); color: var(--muted); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+
+    /* KPI & Farming Tab Styles */
+    .kpi-card {
+      background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+      border-color: #3b82f666;
+    }
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .kpi-value { font-size: 20px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .kpi-pct {
+      font-size: 14px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--blue-bg);
+      color: var(--accent);
+    }
+    .kpi-pct.done { background: var(--green-bg); color: var(--green); }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 8px;
+      border: 1px solid var(--card-border);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .kpi-meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi-edit-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #33415588;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi-edit-row input {
+      width: 110px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .stat-sub { font-size: 11px; color: #4ade80; margin-top: 2px; }
+
+    .total-banner {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .total-banner .vnd { font-size: 18px; font-weight: 800; color: #4ade80; }
+
+    .date-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input, select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .full-w { width: 100%; }
+
+    .form-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .subtab-btn {
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subtab-btn.active {
+      background: var(--blue-bg);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
+    }
+    .chip-btn {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn:active { transform: scale(0.95); }
+
+    .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .primary-btn {
+      width: 100%;
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .secondary-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .danger-btn {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .entry-list { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+    .entry-item {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .entry-left { min-width: 0; flex: 1; }
+    .entry-title { font-size: 13px; font-weight: 600; }
+    .entry-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .entry-right { text-align: right; display: flex; align-items: center; gap: 8px; }
+
+    .week-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .day-pill {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 2px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 10px;
+    }
+    .day-pill.selected { border-color: var(--accent); background: var(--blue-bg); }
+    .day-pill .d-name { color: var(--muted); font-weight: 700; }
+    .day-pill .d-val { font-weight: 700; margin-top: 2px; color: #4ade80; }
 
     .error-text { color: #fca5a5; font-size: 12px; }
-    .skeleton {
-      text-align: center;
-      color: var(--muted);
-      padding: 28px 12px;
-      font-size: 14px;
-    }
+    .skeleton { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
   </style>
 </head>
 <body>
   <div class="header">
     <div class="title-wrap">
-      <h1>📊 Báo Giá Realtime</h1>
+      <h1>📊 Realtime Price Monitor</h1>
       <div class="subtitle" id="updatedAt">Đang tải dữ liệu...</div>
     </div>
     <button class="refresh-btn" id="refreshBtn" onclick="loadPrices(true)">
@@ -205,8 +414,129 @@
     </button>
   </div>
 
-  <div id="content">
-    <div class="card skeleton">⏳ Đang kết nối máy chủ...</div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtnPrices" onclick="switchTab('prices')">📊 Bảng Giá</button>
+    <button class="tab-btn" id="tabBtnKpi" onclick="switchTab('kpi')">🎯 Cày &amp; KPI</button>
+  </div>
+
+  <!-- TAB 1: REALTIME PRICES -->
+  <div class="tab-pane active" id="panePrices">
+    <div id="content">
+      <div class="card skeleton">⏳ Đang kết nối máy chủ...</div>
+    </div>
+  </div>
+
+  <!-- TAB 2: FARMING & WEEKLY KPI (THU -> WED) -->
+  <div class="tab-pane" id="paneKpi">
+    <!-- Weekly KPI Card -->
+    <div class="section-title">
+      <span>🎯 KPI Tuần (Thứ 5 → Thứ 4)</span>
+      <span id="kpiWeekRange" style="font-weight:600;color:var(--accent);"></span>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-top">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">Chỉ tính <b>oo</b> (không tính đồ)</div>
+          <div class="kpi-value" id="kpiProgressText">0 / 60,000,000 oo</div>
+        </div>
+        <div class="kpi-pct" id="kpiPctBadge">0.0%</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="kpiProgressFill" style="width:0%"></div>
+      </div>
+      <div class="kpi-meta">
+        <span id="kpiRemainingText">Còn thiếu: 60,000,000 oo</span>
+        <span id="kpiVndText">≈ 0 VNĐ</span>
+      </div>
+      <div class="kpi-meta" style="margin-top:4px;">
+        <span id="kpiPerDayHint">Cần TB: — oo/ngày</span>
+      </div>
+      <div class="week-strip" id="weekStrip"></div>
+      <div class="kpi-edit-row">
+        <span>Mục tiêu KPI (triệu oo):</span>
+        <input type="number" id="kpiTargetMillion" min="1" step="1" value="60" onchange="updateKpiTarget()" />
+        <span style="color:var(--accent);font-weight:600;">M oo/tuần</span>
+      </div>
+    </div>
+
+    <!-- Daily Summary -->
+    <div class="section-title">
+      <span>📅 Tổng kết ngày</span>
+      <button class="secondary-btn" onclick="copyDaySummary()">📋 Copy báo cáo</button>
+    </div>
+    <div class="card">
+      <div class="date-row">
+        <input type="date" id="selectedDate" onchange="renderKpi()" />
+        <button class="secondary-btn" onclick="setToday()">Hôm nay</button>
+      </div>
+      <div class="summary-grid">
+        <div class="stat-box">
+          <div class="stat-label">oo cày được (tính KPI)</div>
+          <div class="stat-val" id="dayMesoVal">0 oo</div>
+          <div class="stat-sub" id="dayMesoVnd">≈ 0 VNĐ</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Đồ nhặt được (ngoài KPI)</div>
+          <div class="stat-val" id="dayItemsVal">0 oo</div>
+          <div class="stat-sub" id="dayItemsVnd">≈ 0 VNĐ</div>
+        </div>
+      </div>
+      <div class="total-banner">
+        <div>
+          <div style="font-size:11px;color:var(--muted);">TỔNG THU NHẬP NGÀY (oo + đồ)</div>
+          <div style="font-size:14px;font-weight:700;" id="dayTotalOo">0 oo</div>
+        </div>
+        <div class="vnd" id="dayTotalVnd">≈ 0 VNĐ</div>
+      </div>
+    </div>
+
+    <!-- Add Entry Form -->
+    <div class="section-title"><span>➕ Nhập khoản kiếm được</span></div>
+    <div class="card">
+      <div class="form-tabs">
+        <button class="subtab-btn active" id="modeMesoBtn" onclick="setEntryMode('meso')">💰 Nhập oo (KPI)</button>
+        <button class="subtab-btn" id="modeItemBtn" onclick="setEntryMode('item')">📦 Nhập đồ (ngoài KPI)</button>
+      </div>
+
+      <!-- Mode: Meso -->
+      <div id="formMeso">
+        <div class="quick-chips">
+          <button class="chip-btn" onclick="addQuickMeso(1000000)">+1M</button>
+          <button class="chip-btn" onclick="addQuickMeso(5000000)">+5M</button>
+          <button class="chip-btn" onclick="addQuickMeso(10000000)">+10M</button>
+          <button class="chip-btn" onclick="addQuickMeso(20000000)">+20M</button>
+        </div>
+        <div class="form-row">
+          <input type="number" id="mesoAmount" class="full-w" placeholder="Số oo (VD: 8500000)" min="1" />
+        </div>
+        <div class="form-row">
+          <input type="text" id="mesoNote" class="full-w" placeholder="Ghi chú (VD: cày tối, party...)" />
+        </div>
+        <button class="primary-btn" onclick="submitMesoEntry()">✅ Lưu khoản oo</button>
+      </div>
+
+      <!-- Mode: Item -->
+      <div id="formItem" style="display:none;">
+        <div class="form-row">
+          <select id="itemSelect" class="full-w" onchange="onItemSelectChange()"></select>
+        </div>
+        <div class="form-row" id="customItemNameRow" style="display:none;">
+          <input type="text" id="customItemName" class="full-w" placeholder="Tên món đồ tùy chọn" />
+        </div>
+        <div class="form-row">
+          <input type="number" id="itemUnitPrice" style="flex:2;" placeholder="Đơn giá (oo)" min="1" />
+          <input type="number" id="itemQty" style="flex:1;" placeholder="SL" min="1" value="1" />
+        </div>
+        <button class="primary-btn" onclick="submitItemEntry()">✅ Lưu món đồ</button>
+      </div>
+    </div>
+
+    <!-- Entries List for Selected Date -->
+    <div class="section-title">
+      <span>🧾 Chi tiết ngày đã chọn</span>
+      <button class="danger-btn" onclick="clearDayEntries()">Xóa hết ngày này</button>
+    </div>
+    <div class="entry-list" id="entryList"></div>
   </div>
 
   <script>
@@ -216,9 +546,74 @@
       tg.expand();
     }
 
+    const STORAGE_KEY = 'mpl_tracker_v1';
+    let latestMarketData = null;
+    let entryMode = 'meso';
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            kpiTarget: parsed.kpiTarget || 60_000_000,
+            entries: Array.isArray(parsed.entries) ? parsed.entries : []
+          };
+        }
+      } catch {}
+      return { kpiTarget: 60_000_000, entries: [] };
+    }
+
+    function saveStore(store) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    }
+
+    function getVnDateStr(date = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(date);
+      return parts; // YYYY-MM-DD
+    }
+
+    /**
+     * Return { startStr, endStr, days: [{ dateStr, shortLabel }] } for the Thu->Wed week containing refDateStr.
+     */
+    function getThuWeekRange(refDateStr) {
+      const [y, m, d] = refDateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const dow = dt.getUTCDay(); // 0=Sun, 4=Thu
+      const diffToThu = (dow - 4 + 7) % 7;
+      const thu = new Date(dt);
+      thu.setUTCDate(dt.getUTCDate() - diffToThu);
+
+      const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(thu);
+        cur.setUTCDate(thu.getUTCDate() + i);
+        const str = cur.toISOString().slice(0, 10);
+        days.push({
+          dateStr: str,
+          shortLabel: dayNames[cur.getUTCDay()],
+          dm: `${String(cur.getUTCDate()).padStart(2, '0')}/${String(cur.getUTCMonth() + 1).padStart(2, '0')}`
+        });
+      }
+      return { startStr: days[0].dateStr, endStr: days[6].dateStr, days };
+    }
+
     function fmtNum(n) {
       if (n === null || n === undefined || Number.isNaN(n)) return '—';
       return Number(n).toLocaleString('en-US');
+    }
+
+    function fmtShortM(n) {
+      if (!n) return '0';
+      if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+      if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+      return String(n);
     }
 
     function fmtPct(pct) {
@@ -251,7 +646,265 @@
         .replace(/>/g, '&gt;');
     }
 
-    function render(data) {
+    function ooToVnd(oo) {
+      const ratePer1M = latestMarketData?.fx?.ok ? latestMarketData.fx.pricePer1MVnd : 0;
+      return Math.round((oo / 1_000_000) * ratePer1M);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabBtnPrices').classList.toggle('active', tab === 'prices');
+      document.getElementById('tabBtnKpi').classList.toggle('active', tab === 'kpi');
+      document.getElementById('panePrices').classList.toggle('active', tab === 'prices');
+      document.getElementById('paneKpi').classList.toggle('active', tab === 'kpi');
+      if (tab === 'kpi') renderKpi();
+    }
+
+    function setEntryMode(mode) {
+      entryMode = mode;
+      document.getElementById('modeMesoBtn').classList.toggle('active', mode === 'meso');
+      document.getElementById('modeItemBtn').classList.toggle('active', mode === 'item');
+      document.getElementById('formMeso').style.display = mode === 'meso' ? 'block' : 'none';
+      document.getElementById('formItem').style.display = mode === 'item' ? 'block' : 'none';
+    }
+
+    function setToday() {
+      document.getElementById('selectedDate').value = getVnDateStr();
+      renderKpi();
+    }
+
+    function addQuickMeso(val) {
+      const el = document.getElementById('mesoAmount');
+      const cur = Number(el.value || 0);
+      el.value = cur + val;
+    }
+
+    function populateItemSelect() {
+      const sel = document.getElementById('itemSelect');
+      const items = latestMarketData?.items || [];
+      const opts = items.map(
+        it => `<option value="${esc(it.id)}" data-price="${it.ok ? it.price : 0}">${esc(it.label)} (${it.ok ? fmtNum(it.price) + ' oo' : 'lỗi giá'})</option>`
+      );
+      opts.push(`<option value="custom" data-price="0">✏️ Đồ khác (tự nhập tên &amp; giá)</option>`);
+      sel.innerHTML = opts.join('');
+      onItemSelectChange();
+    }
+
+    function onItemSelectChange() {
+      const sel = document.getElementById('itemSelect');
+      const opt = sel.options[sel.selectedIndex];
+      const isCustom = sel.value === 'custom';
+      document.getElementById('customItemNameRow').style.display = isCustom ? 'flex' : 'none';
+      const price = Number(opt?.dataset?.price || 0);
+      if (price > 0) document.getElementById('itemUnitPrice').value = price;
+      else if (isCustom) document.getElementById('itemUnitPrice').value = '';
+    }
+
+    function submitMesoEntry() {
+      const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
+      const amount = Number(document.getElementById('mesoAmount').value);
+      const note = document.getElementById('mesoNote').value.trim();
+      if (!Number.isFinite(amount) || amount <= 0) {
+        alert('Nhập số oo hợp lệ (> 0)');
+        return;
+      }
+      const store = loadStore();
+      store.entries.push({
+        id: Date.now() + Math.random(),
+        date: dateStr,
+        type: 'meso',
+        label: note || 'Cày oo',
+        amount,
+        createdAt: new Date().toISOString()
+      });
+      saveStore(store);
+      document.getElementById('mesoAmount').value = '';
+      document.getElementById('mesoNote').value = '';
+      renderKpi();
+    }
+
+    function submitItemEntry() {
+      const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
+      const sel = document.getElementById('itemSelect');
+      const isCustom = sel.value === 'custom';
+      const optText = sel.options[sel.selectedIndex]?.text || '';
+      const label = isCustom
+        ? document.getElementById('customItemName').value.trim() || 'Đồ tùy chọn'
+        : optText.replace(/\s*\([^)]*\)\s*$/, '');
+      const unitPrice = Number(document.getElementById('itemUnitPrice').value);
+      const qty = Math.max(1, Number(document.getElementById('itemQty').value || 1));
+
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        alert('Nhập đơn giá hợp lệ (> 0)');
+        return;
+      }
+      const store = loadStore();
+      store.entries.push({
+        id: Date.now() + Math.random(),
+        date: dateStr,
+        type: 'item',
+        label: qty > 1 ? `${label} x${qty}` : label,
+        amount: Math.round(unitPrice * qty),
+        qty,
+        unitPrice,
+        createdAt: new Date().toISOString()
+      });
+      saveStore(store);
+      document.getElementById('customItemName').value = '';
+      document.getElementById('itemQty').value = '1';
+      renderKpi();
+    }
+
+    function deleteEntry(id) {
+      const store = loadStore();
+      store.entries = store.entries.filter(e => e.id !== id);
+      saveStore(store);
+      renderKpi();
+    }
+
+    function clearDayEntries() {
+      const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
+      if (!confirm(`Xóa toàn bộ các khoản đã nhập trong ngày ${dateStr}?`)) return;
+      const store = loadStore();
+      store.entries = store.entries.filter(e => e.date !== dateStr);
+      saveStore(store);
+      renderKpi();
+    }
+
+    function updateKpiTarget() {
+      const m = Number(document.getElementById('kpiTargetMillion').value);
+      if (!Number.isFinite(m) || m < 1) return;
+      const store = loadStore();
+      store.kpiTarget = Math.round(m * 1_000_000);
+      saveStore(store);
+      renderKpi();
+    }
+
+    function selectWeekDay(dateStr) {
+      document.getElementById('selectedDate').value = dateStr;
+      renderKpi();
+    }
+
+    function renderKpi() {
+      const store = loadStore();
+      const dateEl = document.getElementById('selectedDate');
+      if (!dateEl.value) dateEl.value = getVnDateStr();
+      const selectedDate = dateEl.value;
+      const todayStr = getVnDateStr();
+
+      document.getElementById('kpiTargetMillion').value = Math.round(store.kpiTarget / 1_000_000);
+
+      // Weekly KPI (Thu -> Wed)
+      const week = getThuWeekRange(selectedDate);
+      document.getElementById('kpiWeekRange').textContent = `${week.days[0].dm} → ${week.days[6].dm}`;
+
+      const weekMeso = store.entries
+        .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
+        .reduce((s, e) => s + e.amount, 0);
+
+      const pct = Math.min(100, (weekMeso / store.kpiTarget) * 100);
+      const remaining = Math.max(0, store.kpiTarget - weekMeso);
+
+      document.getElementById('kpiProgressText').textContent = `${fmtNum(weekMeso)} / ${fmtNum(store.kpiTarget)} oo`;
+      const pctBadge = document.getElementById('kpiPctBadge');
+      pctBadge.textContent = `${((weekMeso / store.kpiTarget) * 100).toFixed(1)}%`;
+      pctBadge.classList.toggle('done', weekMeso >= store.kpiTarget);
+      document.getElementById('kpiProgressFill').style.width = `${pct}%`;
+      document.getElementById('kpiRemainingText').textContent =
+        remaining > 0 ? `Còn thiếu: ${fmtNum(remaining)} oo` : '🎉 Đã đạt KPI tuần!';
+      document.getElementById('kpiVndText').textContent = `≈ ${fmtNum(ooToVnd(weekMeso))} VNĐ`;
+
+      // Remaining days in week from today (or selectedDate)
+      const refForDays = todayStr >= week.startStr && todayStr <= week.endStr ? todayStr : selectedDate;
+      const idxInWeek = week.days.findIndex(d => d.dateStr === refForDays);
+      const daysLeft = Math.max(1, 7 - (idxInWeek >= 0 ? idxInWeek : 0));
+      document.getElementById('kpiPerDayHint').textContent =
+        remaining > 0
+          ? `Gợi ý: ~${fmtNum(Math.ceil(remaining / daysLeft))} oo/ngày (${daysLeft} ngày còn lại)`
+          : `Vượt KPI: +${fmtNum(weekMeso - store.kpiTarget)} oo`;
+
+      // 7-day strip
+      document.getElementById('weekStrip').innerHTML = week.days
+        .map(d => {
+          const dayMeso = store.entries
+            .filter(e => e.type === 'meso' && e.date === d.dateStr)
+            .reduce((s, e) => s + e.amount, 0);
+          return `
+            <div class="day-pill ${d.dateStr === selectedDate ? 'selected' : ''}" onclick="selectWeekDay('${d.dateStr}')">
+              <div class="d-name">${d.shortLabel}</div>
+              <div class="d-val">${fmtShortM(dayMeso)}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Selected day summary
+      const dayEntries = store.entries.filter(e => e.date === selectedDate);
+      const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
+      const dayItems = dayEntries.filter(e => e.type === 'item').reduce((s, e) => s + e.amount, 0);
+      const dayTotal = dayMeso + dayItems;
+
+      document.getElementById('dayMesoVal').textContent = `${fmtNum(dayMeso)} oo`;
+      document.getElementById('dayMesoVnd').textContent = `≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ`;
+      document.getElementById('dayItemsVal').textContent = `${fmtNum(dayItems)} oo`;
+      document.getElementById('dayItemsVnd').textContent = `≈ ${fmtNum(ooToVnd(dayItems))} VNĐ`;
+      document.getElementById('dayTotalOo').textContent = `${fmtNum(dayTotal)} oo`;
+      document.getElementById('dayTotalVnd').textContent = `≈ ${fmtNum(ooToVnd(dayTotal))} VNĐ`;
+
+      // Entry list
+      const listEl = document.getElementById('entryList');
+      if (dayEntries.length === 0) {
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:13px;">Chưa có khoản nào trong ngày ${esc(selectedDate)}.</div>`;
+      } else {
+        listEl.innerHTML = [...dayEntries]
+          .reverse()
+          .map(e => {
+            const isMeso = e.type === 'meso';
+            return `
+              <div class="entry-item">
+                <div class="entry-left">
+                  <div class="entry-title">${isMeso ? '💰' : '📦'} ${esc(e.label)}</div>
+                  <div class="entry-sub">
+                    <span class="badge ${isMeso ? 'up' : 'amber'}">${isMeso ? 'Tính KPI' : 'Ngoài KPI'}</span>
+                    • ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
+                  </div>
+                </div>
+                <div class="entry-right">
+                  <b style="font-size:13px;">${fmtNum(e.amount)} oo</b>
+                  <button class="danger-btn" onclick="deleteEntry(${e.id})">✕</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function copyDaySummary() {
+      const store = loadStore();
+      const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
+      const week = getThuWeekRange(selectedDate);
+      const dayEntries = store.entries.filter(e => e.date === selectedDate);
+      const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
+      const dayItems = dayEntries.filter(e => e.type === 'item').reduce((s, e) => s + e.amount, 0);
+      const weekMeso = store.entries
+        .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
+        .reduce((s, e) => s + e.amount, 0);
+
+      const text = [
+        `📅 TỔNG KẾT NGÀY ${selectedDate}`,
+        `• oo cày được (KPI): ${fmtNum(dayMeso)} oo (≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ)`,
+        `• Đồ nhặt được: ${fmtNum(dayItems)} oo (≈ ${fmtNum(ooToVnd(dayItems))} VNĐ)`,
+        `• Tổng thu nhập ngày: ${fmtNum(dayMeso + dayItems)} oo (≈ ${fmtNum(ooToVnd(dayMeso + dayItems))} VNĐ)`,
+        `🎯 KPI tuần (${week.days[0].dm}→${week.days[6].dm}): ${fmtNum(weekMeso)} / ${fmtNum(store.kpiTarget)} oo (${((weekMeso / store.kpiTarget) * 100).toFixed(1)}%)`
+      ].join('\n');
+
+      navigator.clipboard?.writeText(text).then(
+        () => alert('Đã copy báo cáo ngày!'),
+        () => prompt('Copy báo cáo:', text)
+      );
+    }
+
+    function renderPrices(data) {
       const updated = new Date(data.updatedAt).toLocaleTimeString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh',
         hour: '2-digit',
@@ -260,7 +913,6 @@
       });
       document.getElementById('updatedAt').textContent = `Cập nhật lúc ${updated} • Tự làm mới 30s`;
 
-      // FX card
       let fxHtml = '';
       if (data.fx?.ok) {
         const pct = fmtPct(data.fx.changeRate);
@@ -284,7 +936,6 @@
         fxHtml = `<div class="section-title">💱 Quy đổi tỷ giá</div><div class="card error-text">❌ ${esc(data.fx?.error)}</div>`;
       }
 
-      // Area card
       let areaHtml = '';
       const a = data.area;
       if (a?.ok) {
@@ -312,7 +963,6 @@
         areaHtml = `<div class="section-title">📍 Chỉ số khu vực</div><div class="card error-text">❌ ${esc(a?.error)}</div>`;
       }
 
-      // Items list
       const itemCards = (data.items || [])
         .map(it => {
           const iconHtml = it.icon ? `<div class="icon-box"><img src="${esc(it.icon)}" alt="${esc(it.alias)}" /></div>` : '';
@@ -361,7 +1011,10 @@
         const res = await fetch(`/api/prices${force ? '?force=1' : ''}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        render(data);
+        latestMarketData = data;
+        renderPrices(data);
+        populateItemSelect();
+        renderKpi();
       } catch (err) {
         document.getElementById('content').innerHTML = `<div class="card error-text">❌ Lỗi tải dữ liệu: ${esc(err.message)}</div>`;
       } finally {
@@ -370,6 +1023,7 @@
       }
     }
 
+    setToday();
     loadPrices(false);
     setInterval(() => loadPrices(false), 30000);
   </script>
