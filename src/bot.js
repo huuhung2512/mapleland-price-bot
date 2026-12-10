@@ -3,7 +3,7 @@ import { loadConfig, saveConfig } from './config.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from './scrapers/gamebit.js';
-import { escapeHtml, formatFullReport, formatNumber, formatPercent } from './format.js';
+import { escapeHtml, formatFullReport, formatNumber, formatPercent, formatVnTime } from './format.js';
 
 const CACHE_TTL_MS = 15_000;
 
@@ -192,13 +192,20 @@ export function createPriceBot(token, { serverless = false } = {}) {
     const shownMap = arg ? arg : config.mapDisplayName || targetMap;
     try {
       const m = await getMapCached(targetMap);
-      const msg = [
-        `📍 <b>Chỉ số khu vực</b>`,
-        `• Khu vực: <b>${escapeHtml(arg ? m.mapName : shownMap)}</b>`,
-        `• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(m.latestTime)})`,
-        `• Trung bình ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`
-      ].join('\n');
-      await ctx.reply(msg, { parse_mode: 'HTML' });
+      const msg = [`📍 <b>Chỉ số khu vực</b>`, `• Khu vực: <b>${escapeHtml(arg ? m.mapName : shownMap)}</b>`];
+      if (m.lastTrade) {
+        const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
+        msg.push(
+          `• Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, lúc ${escapeHtml(formatVnTime(m.lastTrade.time))})`
+        );
+      }
+      if (m.latestPrice !== null) {
+        msg.push(
+          `• TB giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD)`
+        );
+        msg.push(`• TB ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`);
+      }
+      await ctx.reply(msg.join('\n'), { parse_mode: 'HTML' });
     } catch (err) {
       await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }

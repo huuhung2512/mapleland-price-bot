@@ -20,6 +20,23 @@ export function formatPercent(pct) {
 }
 
 /**
+ * Format an ISO timestamp (UTC if no timezone suffix) into VN local time.
+ */
+export function formatVnTime(isoStr) {
+  if (!isoStr) return '—';
+  const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoStr) ? isoStr : `${isoStr}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit'
+  });
+}
+
+/**
  * Format a full realtime price report for Telegram.
  */
 export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, mapDisplayName }) {
@@ -46,14 +63,22 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
   }
   lines.push('');
 
-  // 2. Area average
+  // 2. Area latest completed trade
   const shownMap = mapDisplayName || mapName;
   lines.push(`📍 <b>2. Chỉ số khu vực</b>`);
   if (mapResult.status === 'fulfilled') {
     const m = mapResult.value;
     lines.push(`• Khu vực: <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
-    lines.push(`• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(m.latestTime)})`);
-    lines.push(`• Trung bình ${m.sampleHours}h gần nhất: <b>${formatNumber(m.avg24hPrice)}</b> oo`);
+    if (m.lastTrade) {
+      const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
+      lines.push(
+        `• Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, lúc ${escapeHtml(formatVnTime(m.lastTrade.time))})`
+      );
+    } else if (m.latestPrice !== null) {
+      lines.push(
+        `• Giờ gần nhất: <b>${formatNumber(m.latestPrice)}</b> oo (${m.latestTradeCount} GD, lúc ${escapeHtml(formatVnTime(m.latestTime))})`
+      );
+    }
   } else {
     lines.push(`• Khu vực <b>${escapeHtml(shownMap)}</b>: ❌ ${escapeHtml(mapResult.reason?.message || 'Lỗi tải dữ liệu')}`);
   }
