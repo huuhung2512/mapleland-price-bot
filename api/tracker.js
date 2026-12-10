@@ -50,6 +50,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const record = {
         profile,
+        characterName: existing?.characterName || '',
         kpiTarget: existing?.kpiTarget || 60_000_000,
         entries: Array.isArray(existing?.entries) ? existing.entries : []
       };
@@ -58,26 +59,35 @@ export default async function handler(req, res) {
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
       res.statusCode = 200;
-      res.end(JSON.stringify({ kpiTarget: record.kpiTarget, entries: record.entries, isAdmin: isAdminUser(user.id) }));
+      res.end(
+        JSON.stringify({
+          characterName: record.characterName,
+          kpiTarget: record.kpiTarget,
+          entries: record.entries,
+          isAdmin: isAdminUser(user.id)
+        })
+      );
       return;
     }
 
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
+      const characterName =
+        typeof body.characterName === 'string' ? body.characterName.trim().slice(0, 60) : existing?.characterName || '';
       const kpiTarget =
         Number.isFinite(Number(body.kpiTarget)) && Number(body.kpiTarget) >= 1_000_000
           ? Math.round(Number(body.kpiTarget))
           : existing?.kpiTarget || 60_000_000;
       const entries = Array.isArray(body.entries) ? body.entries.slice(-500) : existing?.entries || [];
 
-      const record = { profile, kpiTarget, entries };
+      const record = { profile, characterName, kpiTarget, entries };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
 
       res.statusCode = 200;
-      res.end(JSON.stringify({ ok: true, kpiTarget, entries }));
+      res.end(JSON.stringify({ ok: true, characterName, kpiTarget, entries }));
       return;
     }
 

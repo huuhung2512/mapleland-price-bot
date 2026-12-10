@@ -592,6 +592,9 @@
         <input type="date" id="selectedDate" onchange="renderKpi()" />
         <button class="secondary-btn" onclick="setToday()">TODAY</button>
       </div>
+      <div class="form-row">
+        <input type="text" id="characterNameInput" class="full-w" placeholder="Tên nhân vật (VD: 개독의삶)" oninput="onCharacterNameChange()" />
+      </div>
       <div class="summary-grid">
         <div class="stat-box">
           <div class="stat-label">oo cày được (KPI)</div>
@@ -726,12 +729,13 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
+            characterName: parsed.characterName || '',
             kpiTarget: parsed.kpiTarget || 60_000_000,
             entries: Array.isArray(parsed.entries) ? parsed.entries : []
           };
         }
       } catch {}
-      return { kpiTarget: 60_000_000, entries: [] };
+      return { characterName: '', kpiTarget: 60_000_000, entries: [] };
     }
 
     function saveStore(store) {
@@ -755,7 +759,11 @@
         if ((cloud.entries && cloud.entries.length > 0) || local.entries.length === 0) {
           localStorage.setItem(
             STORAGE_KEY,
-            JSON.stringify({ kpiTarget: cloud.kpiTarget || 60_000_000, entries: cloud.entries || [] })
+            JSON.stringify({
+              characterName: cloud.characterName || local.characterName || '',
+              kpiTarget: cloud.kpiTarget || 60_000_000,
+              entries: cloud.entries || []
+            })
           );
           renderKpi();
         } else {
@@ -1130,6 +1138,16 @@
       renderKpi();
     }
 
+    let charSaveTimer = null;
+    function onCharacterNameChange() {
+      const val = document.getElementById('characterNameInput').value;
+      const store = loadStore();
+      store.characterName = val;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      clearTimeout(charSaveTimer);
+      charSaveTimer = setTimeout(() => syncTrackerToCloud(store), 400);
+    }
+
     function selectWeekDay(dateStr) {
       document.getElementById('selectedDate').value = dateStr;
       renderKpi();
@@ -1141,6 +1159,11 @@
       if (!dateEl.value) dateEl.value = getVnDateStr();
       const selectedDate = dateEl.value;
       const todayStr = getVnDateStr();
+
+      const charInput = document.getElementById('characterNameInput');
+      if (charInput && document.activeElement !== charInput) {
+        charInput.value = store.characterName || '';
+      }
 
       updateBalancePreview();
 
@@ -1230,24 +1253,19 @@
     function copyDaySummary() {
       const store = loadStore();
       const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
-      const week = getThuWeekRange(selectedDate);
+      const [, mm, dd] = selectedDate.split('-');
       const dayEntries = store.entries.filter(e => e.date === selectedDate);
       const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
-      const dayItems = dayEntries.filter(e => e.type === 'item').reduce((s, e) => s + e.amount, 0);
-      const weekMeso = store.entries
-        .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
-        .reduce((s, e) => s + e.amount, 0);
+      const charName = (document.getElementById('characterNameInput')?.value || store.characterName || '').trim() || '—';
 
       const text = [
-        `[TỔNG KẾT NGÀY ${selectedDate}]`,
-        `- oo cày (KPI): ${fmtNum(dayMeso)} oo (≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ)`,
-        `- Đồ nhặt: ${fmtNum(dayItems)} oo (≈ ${fmtNum(ooToVnd(dayItems))} VNĐ)`,
-        `- Tổng ngày: ${fmtNum(dayMeso + dayItems)} oo (≈ ${fmtNum(ooToVnd(dayMeso + dayItems))} VNĐ)`,
-        `- KPI tuần (${week.days[0].dm}->${week.days[6].dm}): ${fmtNum(weekMeso)} / ${fmtNum(store.kpiTarget)} oo (${((weekMeso / store.kpiTarget) * 100).toFixed(1)}%)`
+        `Ngày tháng : ${mm}/${dd}`,
+        `Nhân vật đã chơi : ${charName}`,
+        `MESO : ${fmtNum(dayMeso)}`
       ].join('\n');
 
       navigator.clipboard?.writeText(text).then(
-        () => alert('Đã copy báo cáo ngày!'),
+        () => alert('Đã copy:\n' + text),
         () => prompt('Copy báo cáo:', text)
       );
     }
