@@ -32,14 +32,29 @@
     body {
       font-family: var(--sans);
       background-color: var(--bg);
-      background-image:
-        linear-gradient(var(--bg-grid) 1px, transparent 1px),
-        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
-      background-size: 20px 20px;
       color: var(--text);
       padding: 16px 16px 36px;
       line-height: 1.45;
       font-variant-numeric: tabular-nums;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #081217;
+      color: var(--neon);
+      border: 1px solid var(--border-hi);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      z-index: 9999;
+      display: none;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
     }
 
     .ico {
@@ -718,6 +733,8 @@
     <div class="entry-list" id="adminUserList"></div>
   </div>
 
+  <div class="toast" id="toast"></div>
+
   <script>
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -737,6 +754,19 @@
       box: `<svg class="ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>`,
       coin: `<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>`
     };
+
+    let toastTimer = null;
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.color = isErr ? 'var(--red)' : 'var(--neon)';
+      el.style.borderColor = isErr ? 'rgba(255,77,109,0.5)' : 'var(--border-hi)';
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.display = 'none';
+      }, 2500);
+    }
 
     const ADMIN_ID = 1425343976;
     const STORAGE_KEY = 'mpl_tracker_v1';
@@ -900,14 +930,16 @@
     async function saveAdminCustomRate() {
       const val = Number(document.getElementById('adminCustomRateInput').value);
       if (!Number.isFinite(val) || val < 1000) {
-        alert('Nhập giá VNĐ hợp lệ (>= 1000)');
+        showToast('Nhập giá VNĐ hợp lệ (>= 1000)', true);
         return;
       }
       await updateAdminRateOnServer(Math.round(val));
+      showToast(`Đã lưu giá riêng: ${fmtNum(Math.round(val))} VNĐ/1M`);
     }
 
     async function resetAdminCustomRate() {
       await updateAdminRateOnServer(null);
+      showToast('Đã chuyển về giá thị trường');
     }
 
     async function updateAdminRateOnServer(rate) {
@@ -928,7 +960,7 @@
         renderKpi();
         await loadPrices(true);
       } catch (err) {
-        alert('Lỗi lưu giá: ' + err.message);
+        showToast('Lỗi lưu giá: ' + err.message, true);
       }
     }
 
@@ -1132,7 +1164,7 @@
       const note = document.getElementById('mesoNote').value.trim();
 
       if (!Number.isFinite(bal) || bal < 0) {
-        alert('Nhập số dư oo hợp lệ (>= 0)');
+        showToast('Nhập số dư oo hợp lệ (>= 0)', true);
         return;
       }
 
@@ -1177,7 +1209,7 @@
       const qty = Math.max(1, Number(document.getElementById('itemQty').value || 1));
 
       if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-        alert('Nhập đơn giá hợp lệ (> 0)');
+        showToast('Nhập đơn giá hợp lệ (> 0)', true);
         return;
       }
       const store = loadStore();
@@ -1204,13 +1236,21 @@
       renderKpi();
     }
 
+    let clearArmed = false;
     function clearDayEntries() {
       const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
-      if (!confirm(`Xóa toàn bộ các khoản đã nhập trong ngày ${dateStr}?`)) return;
+      if (!clearArmed) {
+        clearArmed = true;
+        showToast(`Bấm CLEAR DAY lần nữa để xóa ngày ${dateStr}`, true);
+        setTimeout(() => { clearArmed = false; }, 3500);
+        return;
+      }
+      clearArmed = false;
       const store = loadStore();
       store.entries = store.entries.filter(e => e.date !== dateStr);
       saveStore(store);
       renderKpi();
+      showToast(`Đã xóa ngày ${dateStr}`);
     }
 
     function updateKpiTarget() {
@@ -1259,7 +1299,7 @@
     function saveCharacterName() {
       const val = document.getElementById('characterNameInput').value.trim();
       if (!val) {
-        alert('Nhập tên nhân vật trước khi lưu');
+        showToast('Nhập tên nhân vật trước khi lưu', true);
         return;
       }
       const store = loadStore();
@@ -1267,6 +1307,7 @@
       isEditingChar = false;
       saveStore(store);
       renderCharacterBox(store);
+      showToast(`Đã lưu nhân vật: ${val}`);
     }
 
     function selectWeekDay(dateStr) {
@@ -1285,7 +1326,10 @@
 
       updateBalancePreview();
 
-      document.getElementById('kpiTargetMillion').value = Math.round(store.kpiTarget / 1_000_000);
+      const kpiTargetInput = document.getElementById('kpiTargetMillion');
+      if (document.activeElement !== kpiTargetInput) {
+        kpiTargetInput.value = Math.round(store.kpiTarget / 1_000_000);
+      }
 
       const week = getThuWeekRange(selectedDate);
       document.getElementById('kpiWeekRange').textContent = `${week.days[0].dm} -> ${week.days[6].dm}`;
@@ -1391,8 +1435,8 @@
       ].join('\n');
 
       navigator.clipboard?.writeText(text).then(
-        () => alert('Đã copy:\n' + text),
-        () => prompt('Copy báo cáo:', text)
+        () => showToast('Đã copy báo cáo ngày!'),
+        () => showToast('Không copy tự động được, hãy giữ để copy', true)
       );
     }
 
@@ -1495,6 +1539,7 @@
       `;
     }
 
+    let itemsPopulated = false;
     async function loadPrices(force = false) {
       const btn = document.getElementById('refreshBtn');
       const label = document.getElementById('btnLabel');
@@ -1506,8 +1551,14 @@
         const data = await res.json();
         latestMarketData = data;
         renderPrices(data);
-        populateItemSelect();
-        renderKpi();
+        if (!itemsPopulated) {
+          populateItemSelect();
+          itemsPopulated = true;
+        }
+        const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+        if (!isTyping) {
+          renderKpi();
+        }
       } catch (err) {
         document.getElementById('content').innerHTML = `<div class="card error-text">ERR: ${esc(err.message)}</div>`;
       } finally {
@@ -1519,7 +1570,12 @@
     setToday();
     syncTrackerFromCloud();
     loadPrices(false);
-    setInterval(() => loadPrices(false), 30000);
+    setInterval(() => {
+      const onPricesTab = document.getElementById('panePrices').classList.contains('active');
+      if (onPricesTab && document.visibilityState === 'visible') {
+        loadPrices(false);
+      }
+    }, 30000);
   </script>
 </body>
 </html>
