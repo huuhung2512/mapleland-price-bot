@@ -789,23 +789,35 @@
           return {
             characterName: parsed.characterName || '',
             kpiTarget: parsed.kpiTarget || 60_000_000,
-            entries: Array.isArray(parsed.entries) ? parsed.entries : []
+            entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+            updatedAt: parsed.updatedAt || null
           };
         }
       } catch {}
-      return { characterName: '', kpiTarget: 60_000_000, entries: [] };
+      return { characterName: '', kpiTarget: 60_000_000, entries: [], updatedAt: null };
     }
 
-    function saveStore(store) {
+    async function saveStore(store, toastLabel = null) {
+      store.updatedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-      syncTrackerToCloud(store);
+      const synced = await syncTrackerToCloud(store);
+      if (toastLabel) {
+        if (synced.ok) {
+          showToast(`${toastLabel} (đã đồng bộ)`);
+        } else if (synced.reason === 'no_init_data') {
+          showToast(`${toastLabel} (lưu máy — mở từ nút Open App để đồng bộ)`, true);
+        } else {
+          showToast(`${toastLabel} (lỗi đồng bộ: ${synced.reason})`, true);
+        }
+      }
     }
 
     async function syncTrackerFromCloud() {
       if (!tg?.initData) return;
       try {
         const res = await fetch('/api/tracker', {
-          headers: { 'X-Telegram-Init-Data': tg.initData }
+          headers: { 'X-Telegram-Init-Data': tg.initData },
+          cache: 'no-store'
         });
         if (!res.ok) return;
         const cloud = await res.json();
@@ -813,27 +825,33 @@
           document.getElementById('tabBtnAdmin').style.display = 'flex';
         }
         const local = loadStore();
-        // If cloud has entries or local is empty, prefer cloud; if local has entries and cloud is empty, push local up
-        if ((cloud.entries && cloud.entries.length > 0) || local.entries.length === 0) {
+        const cloudTs = cloud.updatedAt ? Date.parse(cloud.updatedAt) : 0;
+        const localTs = local.updatedAt ? Date.parse(local.updatedAt) : 0;
+        const cloudHasData = Boolean(cloud.characterName || (cloud.entries && cloud.entries.length > 0));
+        const localHasData = Boolean(local.characterName || (local.entries && local.entries.length > 0));
+
+        if (cloudTs > localTs || (cloudHasData && !localHasData)) {
           localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({
-              characterName: cloud.characterName || local.characterName || '',
+              characterName: cloud.characterName || '',
               kpiTarget: cloud.kpiTarget || 60_000_000,
-              entries: cloud.entries || []
+              entries: cloud.entries || [],
+              updatedAt: cloud.updatedAt || new Date().toISOString()
             })
           );
-          renderKpi();
-        } else {
+          const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+          if (!isTyping) renderKpi();
+        } else if (localTs > cloudTs || (localHasData && !cloudHasData)) {
           await syncTrackerToCloud(local);
         }
       } catch {}
     }
 
     async function syncTrackerToCloud(store) {
-      if (!tg?.initData) return;
+      if (!tg?.initData) return { ok: false, reason: 'no_init_data' };
       try {
-        await fetch('/api/tracker', {
+        const res = await fetch('/api/tracker', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -841,7 +859,11 @@
           },
           body: JSON.stringify(store)
         });
-      } catch {}
+        if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, reason: err.message || 'network' };
+      }
     }
 
     function toggleAdminUser(uid) {
@@ -1076,7 +1098,10 @@
       document.getElementById('panePrices').classList.toggle('active', tab === 'prices');
       document.getElementById('paneKpi').classList.toggle('active', tab === 'kpi');
       document.getElementById('paneAdmin').classList.toggle('active', tab === 'admin');
-      if (tab === 'kpi') renderKpi();
+      if (tab === 'kpi') {
+        renderKpi();
+        syncTrackerFromCloud();
+      }
       if (tab === 'admin') loadAdminUsers();
     }
 
@@ -1323,7 +1348,7 @@
       renderCharacterBox(loadStore());
     }
 
-    function saveCharacterName() {
+    async function saveCharacterName() {
       const val = document.getElementById('characterNameInput').value.trim();
       if (!val) {
         showToast('Nhập tên nhân vật trước khi lưu', true);
@@ -1332,9 +1357,8 @@
       const store = loadStore();
       store.characterName = val;
       isEditingChar = false;
-      saveStore(store);
       renderCharacterBox(store);
-      showToast(`Đã lưu nhân vật: ${val}`);
+      await saveStore(store, `Đã lưu nhân vật: ${val}`);
     }
 
     function selectWeekDay(dateStr) {
@@ -1458,14 +1482,18 @@
       const store = loadStore();
       const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
       const [, mm, dd] = selectedDate.split('-');
-      const dayEntries = store.entries.filter(e => e.date === selectedDate);
-      const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
+      const dayMesoEntries = store.entries.filter(e => e.date === selectedDate && e.type === 'meso');
+      const balanceEntries = dayMesoEntries.filter(e => typeof e.balance === 'number');
+      const reportedMeso =
+        balanceEntries.length > 0
+          ? balanceEntries[balanceEntries.length - 1].balance
+          : dayMesoEntries.reduce((s, e) => s + e.amount, 0);
       const charName = (document.getElementById('characterNameInput')?.value || store.characterName || '').trim() || '—';
 
       const text = [
         `Ngày tháng : ${mm}/${dd}`,
         `Nhân vật đã chơi : ${charName}`,
-        `MESO : ${fmtNum(dayMeso)}`
+        `MESO : ${fmtNum(reportedMeso)}`
       ].join('\n');
 
       navigator.clipboard?.writeText(text).then(
@@ -1593,6 +1621,9 @@
         if (!isTyping) {
           renderKpi();
         }
+        if (force) {
+          await syncTrackerFromCloud();
+        }
       } catch (err) {
         document.getElementById('content').innerHTML = `<div class="card error-text">ERR: ${esc(err.message)}</div>`;
       } finally {
@@ -1604,12 +1635,18 @@
     setToday();
     syncTrackerFromCloud();
     loadPrices(false);
-    setInterval(() => {
-      const onPricesTab = document.getElementById('panePrices').classList.contains('active');
-      if (onPricesTab && document.visibilityState === 'visible') {
-        loadPrices(false);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncTrackerFromCloud();
       }
-    }, 30000);
+    });
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const onPricesTab = document.getElementById('panePrices').classList.contains('active');
+      const onKpiTab = document.getElementById('paneKpi').classList.contains('active');
+      if (onPricesTab) loadPrices(false);
+      if (onKpiTab) syncTrackerFromCloud();
+    }, 15000);
   </script>
 </body>
 </html>

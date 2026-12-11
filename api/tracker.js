@@ -52,7 +52,8 @@ export default async function handler(req, res) {
         profile,
         characterName: existing?.characterName || '',
         kpiTarget: existing?.kpiTarget || 60_000_000,
-        entries: Array.isArray(existing?.entries) ? existing.entries : []
+        entries: Array.isArray(existing?.entries) ? existing.entries : [],
+        updatedAt: existing?.updatedAt || null
       };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
@@ -64,6 +65,7 @@ export default async function handler(req, res) {
           characterName: record.characterName,
           kpiTarget: record.kpiTarget,
           entries: record.entries,
+          updatedAt: record.updatedAt,
           isAdmin: isAdminUser(user.id)
         })
       );
@@ -79,15 +81,16 @@ export default async function handler(req, res) {
           ? Math.round(Number(body.kpiTarget))
           : existing?.kpiTarget || 60_000_000;
       const entries = Array.isArray(body.entries) ? body.entries.slice(-500) : existing?.entries || [];
+      const updatedAt = typeof body.updatedAt === 'string' ? body.updatedAt : nowIso;
 
-      const record = { profile, characterName, kpiTarget, entries };
+      const record = { profile, characterName, kpiTarget, entries, updatedAt };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
 
       res.statusCode = 200;
-      res.end(JSON.stringify({ ok: true, characterName, kpiTarget, entries }));
+      res.end(JSON.stringify({ ok: true, characterName, kpiTarget, entries, updatedAt }));
       return;
     }
 
