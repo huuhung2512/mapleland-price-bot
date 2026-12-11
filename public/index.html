@@ -529,7 +529,7 @@
         <svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
         SYS.PRICE // MONITOR
       </h1>
-      <div class="subtitle" id="updatedAt">connecting...</div>
+      <div class="subtitle"><span id="updatedAt">connecting...</span> · <span id="syncBadge" style="color:var(--muted);">SYNC...</span></div>
     </div>
     <button class="refresh-btn" id="refreshBtn" onclick="loadPrices(true)">
       <svg class="ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -797,10 +797,26 @@
       return { characterName: '', kpiTarget: 60_000_000, entries: [], updatedAt: null };
     }
 
+    let syncStatusText = '';
+    function setSyncStatus(label, isErr = false) {
+      syncStatusText = label;
+      const el = document.getElementById('syncBadge');
+      if (el) {
+        el.textContent = label;
+        el.style.color = isErr ? 'var(--red)' : 'var(--neon)';
+      }
+    }
+
     async function saveStore(store, toastLabel = null) {
-      store.updatedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
       const synced = await syncTrackerToCloud(store);
+      if (synced.ok && synced.updatedAt) {
+        store.updatedAt = synced.updatedAt;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        setSyncStatus('CLOUD: OK');
+      } else {
+        setSyncStatus(synced.reason === 'no_init_data' ? 'LOCAL ONLY' : `SYNC ERR`, true);
+      }
       if (toastLabel) {
         if (synced.ok) {
           showToast(`${toastLabel} (đã đồng bộ)`);
@@ -813,39 +829,48 @@
     }
 
     async function syncTrackerFromCloud() {
-      if (!tg?.initData) return;
+      if (!tg?.initData) {
+        setSyncStatus('LOCAL ONLY', true);
+        return;
+      }
       try {
         const res = await fetch('/api/tracker', {
           headers: { 'X-Telegram-Init-Data': tg.initData },
           cache: 'no-store'
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          setSyncStatus(`SYNC ERR ${res.status}`, true);
+          return;
+        }
         const cloud = await res.json();
+        setSyncStatus('CLOUD: OK');
         if (cloud.isAdmin) {
           document.getElementById('tabBtnAdmin').style.display = 'flex';
         }
         const local = loadStore();
-        const cloudTs = cloud.updatedAt ? Date.parse(cloud.updatedAt) : 0;
-        const localTs = local.updatedAt ? Date.parse(local.updatedAt) : 0;
-        const cloudHasData = Boolean(cloud.characterName || (cloud.entries && cloud.entries.length > 0));
+        const cloudHasData = Boolean(
+          cloud.updatedAt || cloud.characterName || (cloud.entries && cloud.entries.length > 0)
+        );
         const localHasData = Boolean(local.characterName || (local.entries && local.entries.length > 0));
 
-        if (cloudTs > localTs || (cloudHasData && !localHasData)) {
+        if (cloudHasData) {
           localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({
               characterName: cloud.characterName || '',
               kpiTarget: cloud.kpiTarget || 60_000_000,
               entries: cloud.entries || [],
-              updatedAt: cloud.updatedAt || new Date().toISOString()
+              updatedAt: cloud.updatedAt || null
             })
           );
           const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
           if (!isTyping) renderKpi();
-        } else if (localTs > cloudTs || (localHasData && !cloudHasData)) {
+        } else if (localHasData) {
           await syncTrackerToCloud(local);
         }
-      } catch {}
+      } catch {
+        setSyncStatus('SYNC ERR', true);
+      }
     }
 
     async function syncTrackerToCloud(store) {
@@ -860,7 +885,8 @@
           body: JSON.stringify(store)
         });
         if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-        return { ok: true };
+        const data = await res.json();
+        return { ok: true, updatedAt: data.updatedAt || null };
       } catch (err) {
         return { ok: false, reason: err.message || 'network' };
       }
@@ -1217,7 +1243,7 @@
         createdAt: new Date().toISOString()
       });
 
-      saveStore(store);
+      saveStore(store, 'Đã cập nhật số dư');
       document.getElementById('mesoBalance').value = '';
       document.getElementById('mesoNote').value = '';
       document.getElementById('isBaselineCheck').checked = false;
@@ -1275,7 +1301,7 @@
         unitPrice,
         createdAt: new Date().toISOString()
       });
-      saveStore(store);
+      saveStore(store, 'Đã lưu món đồ');
       document.getElementById('customItemName').value = '';
       document.getElementById('itemQty').value = '1';
       renderKpi();

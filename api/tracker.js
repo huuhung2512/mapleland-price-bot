@@ -81,7 +81,7 @@ export default async function handler(req, res) {
           ? Math.round(Number(body.kpiTarget))
           : existing?.kpiTarget || 60_000_000;
       const entries = Array.isArray(body.entries) ? body.entries.slice(-500) : existing?.entries || [];
-      const updatedAt = typeof body.updatedAt === 'string' ? body.updatedAt : nowIso;
+      const updatedAt = nowIso;
 
       const record = { profile, characterName, kpiTarget, entries, updatedAt };
       await Promise.all([
