@@ -101,6 +101,11 @@ http
     console.log(`🌐 Health check server listening on port ${port}`);
   });
 
+if (process.env.ENABLE_POLLING !== 'true') {
+  console.log('ℹ️ Bot đang chạy chế độ Webhook trên Vercel. Đặt ENABLE_POLLING=true nếu muốn chạy polling cục bộ.');
+  process.exit(0);
+}
+
 console.log('🚀 Realtime Price Monitor Bot đang khởi động...');
 bot.api.setMyCommands(BOT_COMMANDS).catch(err => console.error('setMyCommands error:', err.message));
 restartWatchLoop();
