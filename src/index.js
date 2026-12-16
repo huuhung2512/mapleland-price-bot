@@ -102,11 +102,10 @@ http
   });
 
 if (process.env.ENABLE_POLLING !== 'true') {
-  console.log('ℹ️ Bot đang chạy chế độ Webhook trên Vercel. Đặt ENABLE_POLLING=true nếu muốn chạy polling cục bộ.');
-  process.exit(0);
+  console.log('ℹ️ Bot đang chạy chế độ Webhook trên Vercel. Polling bị tắt (giữ HTTP health server để tránh rollback).');
+} else {
+  console.log('🚀 Realtime Price Monitor Bot đang khởi động (Polling mode)...');
+  bot.api.setMyCommands(BOT_COMMANDS).catch(err => console.error('setMyCommands error:', err.message));
+  restartWatchLoop();
+  bot.start();
 }
-
-console.log('🚀 Realtime Price Monitor Bot đang khởi động...');
-bot.api.setMyCommands(BOT_COMMANDS).catch(err => console.error('setMyCommands error:', err.message));
-restartWatchLoop();
-bot.start();
