@@ -661,18 +661,17 @@
       </div>
 
       <div id="formMeso">
+        <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">1. ĐẦU NGÀY (oo)</div>
         <div class="form-row">
-          <div style="flex:1;min-width:0;">
-            <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">ĐẦU NGÀY (oo)</div>
-            <input type="number" id="dayStartOo" class="full-w" placeholder="VD: 10000000" min="0" oninput="updateDailyPreview()" />
-          </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">CUỐI NGÀY (oo)</div>
-            <input type="number" id="dayEndOo" class="full-w" placeholder="VD: 25000000" min="0" oninput="updateDailyPreview()" />
-          </div>
+          <input type="number" id="dayStartOo" style="flex:1;width:0;" placeholder="VD: 10000000" min="0" oninput="updateDailyPreview()" />
+          <button class="secondary-btn" style="border-color:rgba(56,189,248,0.45);color:var(--cyan);padding:0 14px;" onclick="saveDailyStart()">LƯU</button>
         </div>
-        <div id="dailyPreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-bottom:10px;min-height:16px;"></div>
-        <button class="primary-btn" onclick="saveDailyOo()">[ + ] LƯU ĐẦU / CUỐI NGÀY</button>
+        <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">2. CUỐI NGÀY (oo)</div>
+        <div class="form-row">
+          <input type="number" id="dayEndOo" style="flex:1;width:0;" placeholder="VD: 25000000" min="0" oninput="updateDailyPreview()" />
+          <button class="secondary-btn" style="border-color:var(--border-hi);color:var(--neon);padding:0 14px;" onclick="saveDailyEnd()">LƯU</button>
+        </div>
+        <div id="dailyPreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-top:6px;min-height:16px;"></div>
       </div>
 
       <div id="formItem" style="display:none;">
@@ -1235,28 +1234,38 @@
       else if (isCustom) document.getElementById('itemUnitPrice').value = '';
     }
 
-    function saveDailyOo() {
+    function saveDailyStart() {
       const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
-      const startRaw = document.getElementById('dayStartOo').value.trim();
-      const endRaw = document.getElementById('dayEndOo').value.trim();
-
-      if (startRaw === '' && endRaw === '') {
-        showToast('Nhập ít nhất Đầu ngày hoặc Cuối ngày', true);
+      const raw = document.getElementById('dayStartOo').value.trim();
+      const val = Math.round(Number(raw));
+      if (raw === '' || !Number.isFinite(val) || val < 0) {
+        showToast('Nhập số Đầu ngày hợp lệ (>= 0)', true);
         return;
       }
-
-      const start = startRaw === '' ? null : Math.round(Number(startRaw));
-      const end = endRaw === '' ? null : Math.round(Number(endRaw));
-      if ((start !== null && (!Number.isFinite(start) || start < 0)) || (end !== null && (!Number.isFinite(end) || end < 0))) {
-        showToast('Số oo không hợp lệ', true);
-        return;
-      }
-
       const store = loadStore();
       store.dailyLogs = store.dailyLogs || {};
-      store.dailyLogs[dateStr] = { start, end };
+      const cur = store.dailyLogs[dateStr] || { start: null, end: null };
+      store.dailyLogs[dateStr] = { start: val, end: cur.end ?? null };
       renderKpi();
-      saveStore(store, `Đã lưu ngày ${dateStr}`);
+      saveStore(store, `Đã lưu Đầu ngày: ${fmtNum(val)} oo`);
+    }
+
+    function saveDailyEnd() {
+      const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
+      const raw = document.getElementById('dayEndOo').value.trim();
+      const val = Math.round(Number(raw));
+      if (raw === '' || !Number.isFinite(val) || val < 0) {
+        showToast('Nhập số Cuối ngày hợp lệ (>= 0)', true);
+        return;
+      }
+      const store = loadStore();
+      store.dailyLogs = store.dailyLogs || {};
+      const cur = store.dailyLogs[dateStr] || { start: null, end: null };
+      const startRaw = document.getElementById('dayStartOo').value.trim();
+      const startVal = startRaw !== '' && Number.isFinite(Number(startRaw)) ? Math.round(Number(startRaw)) : cur.start ?? null;
+      store.dailyLogs[dateStr] = { start: startVal, end: val };
+      renderKpi();
+      saveStore(store, `Đã lưu Cuối ngày: ${fmtNum(val)} oo`);
     }
 
     function markItemSoldToBalance(itemId) {
