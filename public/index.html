@@ -661,21 +661,18 @@
       </div>
 
       <div id="formMeso">
-        <div id="lastBalanceBanner" style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;">
-          Mốc gần nhất: <b style="color:var(--cyan);" id="lastBalanceText">Chưa có mốc</b>
-        </div>
         <div class="form-row">
-          <input type="number" id="mesoBalance" class="full-w" placeholder="Nhập số dư oo hiện tại (VD: 2249540)" min="0" oninput="updateBalancePreview()" />
+          <div style="flex:1;min-width:0;">
+            <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">ĐẦU NGÀY (oo)</div>
+            <input type="number" id="dayStartOo" class="full-w" placeholder="VD: 10000000" min="0" oninput="updateDailyPreview()" />
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">CUỐI NGÀY (oo)</div>
+            <input type="number" id="dayEndOo" class="full-w" placeholder="VD: 25000000" min="0" oninput="updateDailyPreview()" />
+          </div>
         </div>
-        <div id="balancePreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-bottom:8px;min-height:16px;"></div>
-        <label style="display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;cursor:pointer;">
-          <input type="checkbox" id="isBaselineCheck" onchange="updateBalancePreview()" style="width:auto;padding:0;" />
-          <span>Đặt làm mốc ban đầu / reset mốc (tính +0 oo)</span>
-        </label>
-        <div class="form-row">
-          <input type="text" id="mesoNote" class="full-w" placeholder="Ghi chú (VD: xong ca sáng, tối...)" />
-        </div>
-        <button class="primary-btn" onclick="submitMesoEntry()">[ + ] CẬP NHẬT SỐ DƯ</button>
+        <div id="dailyPreview" style="font-family:var(--mono);font-size:11.5px;color:var(--neon);margin-bottom:10px;min-height:16px;"></div>
+        <button class="primary-btn" onclick="saveDailyOo()">[ + ] LƯU ĐẦU / CUỐI NGÀY</button>
       </div>
 
       <div id="formItem" style="display:none;">
@@ -789,12 +786,31 @@
           return {
             characterName: parsed.characterName || '',
             kpiTarget: parsed.kpiTarget || 60_000_000,
+            dailyLogs: parsed.dailyLogs && typeof parsed.dailyLogs === 'object' ? parsed.dailyLogs : {},
             entries: Array.isArray(parsed.entries) ? parsed.entries : [],
             updatedAt: parsed.updatedAt || null
           };
         }
       } catch {}
-      return { characterName: '', kpiTarget: 60_000_000, entries: [], updatedAt: null };
+      return { characterName: '', kpiTarget: 60_000_000, dailyLogs: {}, entries: [], updatedAt: null };
+    }
+
+    function getDayKpiOo(data, dateStr) {
+      const log = data.dailyLogs?.[dateStr];
+      if (log && (typeof log.start === 'number' || typeof log.end === 'number')) {
+        if (typeof log.start === 'number' && typeof log.end === 'number') {
+          return log.end - log.start;
+        }
+        return 0;
+      }
+      // Fallback for legacy meso entries
+      return (data.entries || [])
+        .filter(e => e.type === 'meso' && e.date === dateStr)
+        .reduce((s, e) => s + e.amount, 0);
+    }
+
+    function getWeekKpiOo(data, weekDays) {
+      return weekDays.reduce((sum, d) => sum + getDayKpiOo(data, d.dateStr), 0);
     }
 
     let syncStatusText = '';
@@ -849,9 +865,16 @@
         }
         const local = loadStore();
         const cloudHasData = Boolean(
-          cloud.updatedAt || cloud.characterName || (cloud.entries && cloud.entries.length > 0)
+          cloud.updatedAt ||
+            cloud.characterName ||
+            (cloud.dailyLogs && Object.keys(cloud.dailyLogs).length > 0) ||
+            (cloud.entries && cloud.entries.length > 0)
         );
-        const localHasData = Boolean(local.characterName || (local.entries && local.entries.length > 0));
+        const localHasData = Boolean(
+          local.characterName ||
+            (local.dailyLogs && Object.keys(local.dailyLogs).length > 0) ||
+            (local.entries && local.entries.length > 0)
+        );
 
         if (cloudHasData) {
           localStorage.setItem(
@@ -859,6 +882,7 @@
             JSON.stringify({
               characterName: cloud.characterName || '',
               kpiTarget: cloud.kpiTarget || 60_000_000,
+              dailyLogs: cloud.dailyLogs || {},
               entries: cloud.entries || [],
               updatedAt: cloud.updatedAt || null
             })
@@ -916,30 +940,51 @@
           const fullName = [p.firstName, p.lastName].filter(Boolean).join(' ') || `User ${p.id}`;
           const uname = p.username ? `@${p.username}` : `ID:${p.id}`;
           const entries = Array.isArray(u.entries) ? u.entries : [];
+          const dailyLogs = u.dailyLogs && typeof u.dailyLogs === 'object' ? u.dailyLogs : {};
           const target = u.kpiTarget || 60_000_000;
-          const weekMeso = entries
-            .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
-            .reduce((s, e) => s + e.amount, 0);
+          const weekMeso = getWeekKpiOo({ dailyLogs, entries }, week.days);
           const pct = ((weekMeso / target) * 100).toFixed(1);
           const isOpen = expandedAdminUserId === p.id;
 
+          const sourceTags = [
+            p.usedBot ? `<span class="badge up" style="margin-top:0;">BOT${p.botUses ? ` (${p.botUses})` : ''}</span>` : '',
+            p.usedApp ? `<span class="badge" style="margin-top:0;background:var(--cyan-dim);color:var(--cyan);">APP</span>` : ''
+          ]
+            .filter(Boolean)
+            .join(' ');
+
           let detailHtml = '';
           if (isOpen) {
-            const recent = [...entries].reverse().slice(0, 20);
+            const logRows = Object.entries(dailyLogs)
+              .sort(([a], [b]) => b.localeCompare(a))
+              .slice(0, 10)
+              .map(([d, lg]) => {
+                const diff = typeof lg.start === 'number' && typeof lg.end === 'number' ? lg.end - lg.start : 0;
+                return (
+                  `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">` +
+                  `<span>[${esc(d)}] ${fmtNum(lg.start)} -> ${fmtNum(lg.end)}</span>` +
+                  `<b style="color:var(--neon);">${diff >= 0 ? '+' : ''}${fmtNum(diff)} oo</b>` +
+                  `</div>`
+                );
+              });
+
+            const itemRows = [...entries]
+              .filter(e => e.type === 'item')
+              .reverse()
+              .slice(0, 10)
+              .map(
+                e =>
+                  `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">` +
+                  `<span>[${esc(e.date)}] ITEM · ${esc(e.label)}</span>` +
+                  `<b style="color:var(--amber);">${fmtNum(e.amount)} oo</b>` +
+                  `</div>`
+              );
+
+            const allRows = [...logRows, ...itemRows];
             detailHtml =
-              recent.length === 0
-                ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);">[ chưa nhập khoản nào ]</div>`
-                : `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:5px;">` +
-                  recent
-                    .map(
-                      e =>
-                        `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">` +
-                        `<span>[${esc(e.date)}] ${e.type === 'meso' ? 'KPI' : 'ITEM'} · ${esc(e.label)}</span>` +
-                        `<b style="color:${e.type === 'meso' ? 'var(--neon)' : 'var(--amber)'};">${fmtNum(e.amount)} oo</b>` +
-                        `</div>`
-                    )
-                    .join('') +
-                  `</div>`;
+              allRows.length === 0
+                ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-family:var(--mono);font-size:11px;color:var(--muted);">[ chỉ dùng bot, chưa nhập KPI ]</div>`
+                : `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:5px;">${allRows.join('')}</div>`;
           }
 
           return `
@@ -947,9 +992,12 @@
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
                   <div style="font-size:13.5px;font-weight:700;">${esc(fullName)} <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);">${esc(uname)}</span></div>
-                  ${u.characterName ? `<div style="font-family:var(--mono);font-size:11px;color:var(--neon);margin-top:2px;">NV: ${esc(u.characterName)}</div>` : ''}
-                  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px;">
-                    Last: ${esc(fmtVnTime(p.lastSeenAt))} · Entries: ${entries.length}
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:3px;">
+                    ${sourceTags}
+                    ${u.characterName ? `<span style="font-family:var(--mono);font-size:11px;color:var(--neon);">NV: ${esc(u.characterName)}</span>` : ''}
+                  </div>
+                  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;">
+                    Last: ${esc(fmtVnTime(p.lastSeenAt))}${p.lastCommand ? ` · Cmd: ${esc(p.lastCommand)}` : ''}
                   </div>
                 </div>
                 <div style="text-align:right;font-family:var(--mono);">
@@ -1144,49 +1192,26 @@
       renderKpi();
     }
 
-    function getLatestBalanceEntry(store) {
-      const mesoList = store.entries.filter(e => e.type === 'meso' && typeof e.balance === 'number');
-      if (mesoList.length === 0) return null;
-      return mesoList[mesoList.length - 1];
-    }
-
-    function updateBalancePreview() {
-      const store = loadStore();
-      const prev = getLatestBalanceEntry(store);
-      const lastEl = document.getElementById('lastBalanceText');
-      const prevEl = document.getElementById('balancePreview');
-      const isBase = document.getElementById('isBaselineCheck').checked;
-      const rawVal = document.getElementById('mesoBalance').value;
-
-      if (prev) {
-        lastEl.textContent = `${fmtNum(prev.balance)} oo (${prev.date})`;
-      } else {
-        lastEl.textContent = 'Chưa có mốc';
-      }
-
-      if (rawVal === '') {
+    function updateDailyPreview() {
+      const startRaw = document.getElementById('dayStartOo').value;
+      const endRaw = document.getElementById('dayEndOo').value;
+      const prevEl = document.getElementById('dailyPreview');
+      if (startRaw === '' && endRaw === '') {
         prevEl.textContent = '';
         return;
       }
-
-      const bal = Number(rawVal);
-      if (!Number.isFinite(bal) || bal < 0) {
-        prevEl.textContent = '';
-        return;
-      }
-
-      if (isBase || !prev) {
+      if (startRaw !== '' && endRaw !== '') {
+        const diff = Number(endRaw) - Number(startRaw);
+        const sign = diff >= 0 ? '+' : '';
+        prevEl.style.color = diff >= 0 ? 'var(--neon)' : 'var(--red)';
+        prevEl.textContent = `KPI ngày: ${sign}${fmtNum(diff)} oo (≈ ${sign}${fmtNum(ooToVnd(diff))} VNĐ)`;
+      } else if (startRaw !== '') {
         prevEl.style.color = 'var(--cyan)';
-        prevEl.textContent = isBase
-          ? `Đặt mốc mới: ${fmtNum(bal)} oo (+0 oo KPI)`
-          : `Chưa có mốc trước -> tính +${fmtNum(bal)} oo (hoặc tick "Đặt làm mốc ban đầu")`;
-        return;
+        prevEl.textContent = `Đã nhập đầu ngày: ${fmtNum(Number(startRaw))} oo (chờ nhập cuối ngày)`;
+      } else {
+        prevEl.style.color = 'var(--cyan)';
+        prevEl.textContent = `Đã nhập cuối ngày: ${fmtNum(Number(endRaw))} oo (cần thêm đầu ngày để tính KPI)`;
       }
-
-      const kpiDiff = bal - prev.balance;
-      const sign = kpiDiff >= 0 ? '+' : '';
-      prevEl.style.color = kpiDiff >= 0 ? 'var(--neon)' : 'var(--red)';
-      prevEl.textContent = `Chênh lệch KPI: ${sign}${fmtNum(kpiDiff)} oo (≈ ${sign}${fmtNum(ooToVnd(kpiDiff))} VNĐ)`;
     }
 
     function populateItemSelect() {
@@ -1210,44 +1235,28 @@
       else if (isCustom) document.getElementById('itemUnitPrice').value = '';
     }
 
-    function submitMesoEntry() {
+    function saveDailyOo() {
       const dateStr = document.getElementById('selectedDate').value || getVnDateStr();
-      const bal = Number(document.getElementById('mesoBalance').value);
-      const isBase = document.getElementById('isBaselineCheck').checked;
-      const note = document.getElementById('mesoNote').value.trim();
+      const startRaw = document.getElementById('dayStartOo').value.trim();
+      const endRaw = document.getElementById('dayEndOo').value.trim();
 
-      if (!Number.isFinite(bal) || bal < 0) {
-        showToast('Nhập số dư oo hợp lệ (>= 0)', true);
+      if (startRaw === '' && endRaw === '') {
+        showToast('Nhập ít nhất Đầu ngày hoặc Cuối ngày', true);
+        return;
+      }
+
+      const start = startRaw === '' ? null : Math.round(Number(startRaw));
+      const end = endRaw === '' ? null : Math.round(Number(endRaw));
+      if ((start !== null && (!Number.isFinite(start) || start < 0)) || (end !== null && (!Number.isFinite(end) || end < 0))) {
+        showToast('Số oo không hợp lệ', true);
         return;
       }
 
       const store = loadStore();
-      const prev = getLatestBalanceEntry(store);
-      let delta = bal;
-      if (isBase) {
-        delta = 0;
-      } else if (prev) {
-        delta = bal - prev.balance;
-      }
-
-      const defaultLabel = isBase ? `Mốc: ${fmtNum(bal)} oo` : `Số dư: ${fmtNum(bal)} oo`;
-
-      store.entries.push({
-        id: Date.now() + Math.random(),
-        date: dateStr,
-        type: 'meso',
-        balance: Math.round(bal),
-        isBaseline: isBase,
-        label: note ? `${note} (${fmtNum(bal)} oo)` : defaultLabel,
-        amount: Math.round(delta),
-        createdAt: new Date().toISOString()
-      });
-
-      saveStore(store, 'Đã cập nhật số dư');
-      document.getElementById('mesoBalance').value = '';
-      document.getElementById('mesoNote').value = '';
-      document.getElementById('isBaselineCheck').checked = false;
+      store.dailyLogs = store.dailyLogs || {};
+      store.dailyLogs[dateStr] = { start, end };
       renderKpi();
+      saveStore(store, `Đã lưu ngày ${dateStr}`);
     }
 
     function markItemSoldToBalance(itemId) {
@@ -1255,24 +1264,15 @@
       const item = store.entries.find(e => e.id === itemId && e.type === 'item');
       if (!item || item.soldToBalance) return;
 
-      const prev = getLatestBalanceEntry(store);
-      const newBalance = (prev ? prev.balance : 0) + item.amount;
+      const dateStr = item.date || document.getElementById('selectedDate').value || getVnDateStr();
+      store.dailyLogs = store.dailyLogs || {};
+      const cur = store.dailyLogs[dateStr] || { start: 0, end: null };
+      cur.start = (typeof cur.start === 'number' ? cur.start : 0) + item.amount;
+      store.dailyLogs[dateStr] = cur;
       item.soldToBalance = true;
 
-      store.entries.push({
-        id: Date.now() + Math.random(),
-        date: getVnDateStr(),
-        type: 'meso',
-        balance: Math.round(newBalance),
-        isBaseline: true,
-        label: `Bán đồ (${item.label}) -> +mốc`,
-        amount: 0,
-        createdAt: new Date().toISOString()
-      });
-
-      saveStore(store);
       renderKpi();
-      showToast(`Đã cộng +${fmtNum(item.amount)} oo vào mốc (0 KPI)`);
+      saveStore(store, `Đã cộng +${fmtNum(item.amount)} oo vào Đầu ngày`);
     }
 
     function submitItemEntry() {
@@ -1325,10 +1325,10 @@
       }
       clearArmed = false;
       const store = loadStore();
+      if (store.dailyLogs?.[dateStr]) delete store.dailyLogs[dateStr];
       store.entries = store.entries.filter(e => e.date !== dateStr);
-      saveStore(store);
+      saveStore(store, `Đã xóa ngày ${dateStr}`);
       renderKpi();
-      showToast(`Đã xóa ngày ${dateStr}`);
     }
 
     function updateKpiTarget() {
@@ -1401,7 +1401,16 @@
 
       renderCharacterBox(store);
 
-      updateBalancePreview();
+      const curLog = store.dailyLogs?.[selectedDate] || {};
+      const startInput = document.getElementById('dayStartOo');
+      const endInput = document.getElementById('dayEndOo');
+      if (document.activeElement !== startInput) {
+        startInput.value = typeof curLog.start === 'number' ? curLog.start : '';
+      }
+      if (document.activeElement !== endInput) {
+        endInput.value = typeof curLog.end === 'number' ? curLog.end : '';
+      }
+      updateDailyPreview();
 
       const kpiTargetInput = document.getElementById('kpiTargetMillion');
       if (document.activeElement !== kpiTargetInput) {
@@ -1411,9 +1420,7 @@
       const week = getThuWeekRange(selectedDate);
       document.getElementById('kpiWeekRange').textContent = `${week.days[0].dm} -> ${week.days[6].dm}`;
 
-      const weekMeso = store.entries
-        .filter(e => e.type === 'meso' && e.date >= week.startStr && e.date <= week.endStr)
-        .reduce((s, e) => s + e.amount, 0);
+      const weekMeso = getWeekKpiOo(store, week.days);
 
       const pct = Math.min(100, (weekMeso / store.kpiTarget) * 100);
       const remaining = Math.max(0, store.kpiTarget - weekMeso);
@@ -1437,9 +1444,7 @@
 
       document.getElementById('weekStrip').innerHTML = week.days
         .map(d => {
-          const dayMeso = store.entries
-            .filter(e => e.type === 'meso' && e.date === d.dateStr)
-            .reduce((s, e) => s + e.amount, 0);
+          const dayMeso = getDayKpiOo(store, d.dateStr);
           return `
             <div class="day-pill ${d.dateStr === selectedDate ? 'selected' : ''}" onclick="selectWeekDay('${d.dateStr}')">
               <div class="d-name">${d.shortLabel}</div>
@@ -1450,7 +1455,7 @@
         .join('');
 
       const dayEntries = store.entries.filter(e => e.date === selectedDate);
-      const dayMeso = dayEntries.filter(e => e.type === 'meso').reduce((s, e) => s + e.amount, 0);
+      const dayMeso = getDayKpiOo(store, selectedDate);
       const dayItems = dayEntries.filter(e => e.type === 'item').reduce((s, e) => s + e.amount, 0);
       const dayTotal = dayMeso + dayItems;
 
@@ -1467,40 +1472,57 @@
       }
 
       const listEl = document.getElementById('entryList');
-      if (dayEntries.length === 0) {
-        listEl.innerHTML = `<div class="card" style="font-family:var(--mono);text-align:center;color:var(--muted);font-size:12px;">[ empty: ${esc(selectedDate)} ]</div>`;
-      } else {
-        listEl.innerHTML = [...dayEntries]
-          .reverse()
-          .map(e => {
-            const isMeso = e.type === 'meso';
-            const sellBtn =
-              !isMeso && !e.soldToBalance
-                ? `<button class="secondary-btn" style="padding:4px 7px;font-size:10.5px;border-color:rgba(56,189,248,0.4);color:var(--cyan);" onclick="markItemSoldToBalance(${e.id})">ĐÃ BÁN</button>`
-                : '';
-            const statusBadge = isMeso
-              ? `<span class="badge up">KPI</span>`
-              : e.soldToBalance
-                ? `<span class="badge flat">ĐÃ BÁN</span>`
-                : `<span class="badge amber">CHƯA BÁN</span>`;
-            return `
-              <div class="entry-item">
-                <div class="entry-left">
-                  <div class="entry-title">${isMeso ? SVG_ICONS.coin : SVG_ICONS.box} ${esc(e.label)}</div>
-                  <div class="entry-sub">
-                    ${statusBadge}
-                    · ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
-                  </div>
-                </div>
-                <div class="entry-right">
-                  <b style="font-size:13px;">${fmtNum(e.amount)} oo</b>
-                  ${sellBtn}
-                  <button class="danger-btn" onclick="deleteEntry(${e.id})">DEL</button>
+      const itemOnlyEntries = dayEntries.filter(e => e.type === 'item');
+      const dailySummaryCard =
+        typeof curLog.start === 'number' || typeof curLog.end === 'number'
+          ? `
+            <div class="entry-item">
+              <div class="entry-left">
+                <div class="entry-title">${SVG_ICONS.coin} Đầu: ${typeof curLog.start === 'number' ? fmtNum(curLog.start) : '—'} → Cuối: ${typeof curLog.end === 'number' ? fmtNum(curLog.end) : '—'}</div>
+                <div class="entry-sub">
+                  <span class="badge up">KPI NGÀY</span>
+                  · ≈ ${fmtNum(ooToVnd(dayMeso))} VNĐ
                 </div>
               </div>
-            `;
-          })
-          .join('');
+              <div class="entry-right">
+                <b style="font-size:13px;color:var(--neon);">${dayMeso >= 0 ? '+' : ''}${fmtNum(dayMeso)} oo</b>
+              </div>
+            </div>
+          `
+          : '';
+
+      if (!dailySummaryCard && itemOnlyEntries.length === 0) {
+        listEl.innerHTML = `<div class="card" style="font-family:var(--mono);text-align:center;color:var(--muted);font-size:12px;">[ empty: ${esc(selectedDate)} ]</div>`;
+      } else {
+        listEl.innerHTML =
+          dailySummaryCard +
+          [...itemOnlyEntries]
+            .reverse()
+            .map(e => {
+              const sellBtn = !e.soldToBalance
+                ? `<button class="secondary-btn" style="padding:4px 7px;font-size:10.5px;border-color:rgba(56,189,248,0.4);color:var(--cyan);" onclick="markItemSoldToBalance(${e.id})">ĐÃ BÁN</button>`
+                : '';
+              const statusBadge = e.soldToBalance
+                ? `<span class="badge flat">ĐÃ BÁN</span>`
+                : `<span class="badge amber">CHƯA BÁN</span>`;
+              return `
+                <div class="entry-item">
+                  <div class="entry-left">
+                    <div class="entry-title">${SVG_ICONS.box} ${esc(e.label)}</div>
+                    <div class="entry-sub">
+                      ${statusBadge}
+                      · ≈ ${fmtNum(ooToVnd(e.amount))} VNĐ
+                    </div>
+                  </div>
+                  <div class="entry-right">
+                    <b style="font-size:13px;">${fmtNum(e.amount)} oo</b>
+                    ${sellBtn}
+                    <button class="danger-btn" onclick="deleteEntry(${e.id})">DEL</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
       }
     }
 
@@ -1508,12 +1530,20 @@
       const store = loadStore();
       const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
       const [, mm, dd] = selectedDate.split('-');
-      const dayMesoEntries = store.entries.filter(e => e.date === selectedDate && e.type === 'meso');
-      const balanceEntries = dayMesoEntries.filter(e => typeof e.balance === 'number');
-      const reportedMeso =
-        balanceEntries.length > 0
-          ? balanceEntries[balanceEntries.length - 1].balance
-          : dayMesoEntries.reduce((s, e) => s + e.amount, 0);
+      const curLog = store.dailyLogs?.[selectedDate];
+      let reportedMeso = 0;
+      if (curLog && typeof curLog.end === 'number') {
+        reportedMeso = curLog.end;
+      } else if (curLog && typeof curLog.start === 'number') {
+        reportedMeso = curLog.start;
+      } else {
+        const dayMesoEntries = store.entries.filter(e => e.date === selectedDate && e.type === 'meso');
+        const balanceEntries = dayMesoEntries.filter(e => typeof e.balance === 'number');
+        reportedMeso =
+          balanceEntries.length > 0
+            ? balanceEntries[balanceEntries.length - 1].balance
+            : dayMesoEntries.reduce((s, e) => s + e.amount, 0);
+      }
       const charName = (document.getElementById('characterNameInput')?.value || store.characterName || '').trim() || '—';
 
       const text = [

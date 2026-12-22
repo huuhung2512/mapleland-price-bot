@@ -1,5 +1,6 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import { loadConfig, saveConfig } from './config.js';
+import { redisCmd } from './redis.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from './scrapers/gamebit.js';
@@ -246,6 +247,49 @@ export function createPriceBot(token, { serverless = false } = {}) {
   }
 
   const bot = new Bot(token);
+
+  // Track every Telegram user who interacts with the bot in Redis (even if they never open the Mini App)
+  bot.use(async (ctx, next) => {
+    const u = ctx.from;
+    if (u && !u.is_bot && u.id) {
+      const cmdText = (ctx.message?.text || ctx.callbackQuery?.data || '').trim().slice(0, 40);
+      const userKey = `mpl:user:${u.id}`;
+      const nowIso = new Date().toISOString();
+      try {
+        const existingRaw = await redisCmd('GET', userKey);
+        const existing = existingRaw ? JSON.parse(existingRaw) : null;
+        const prevProfile = existing?.profile || {};
+        const record = {
+          ...(existing || {}),
+          profile: {
+            id: u.id,
+            username: u.username || prevProfile.username || null,
+            firstName: u.first_name || prevProfile.firstName || '',
+            lastName: u.last_name || prevProfile.lastName || '',
+            firstSeenAt: prevProfile.firstSeenAt || nowIso,
+            lastSeenAt: nowIso,
+            usedBot: true,
+            usedApp: Boolean(prevProfile.usedApp),
+            botUses: (prevProfile.botUses || 0) + 1,
+            lastCommand: cmdText || prevProfile.lastCommand || ''
+          },
+          characterName: existing?.characterName || '',
+          kpiTarget: existing?.kpiTarget || 60_000_000,
+          dailyLogs: existing?.dailyLogs || {},
+          entries: Array.isArray(existing?.entries) ? existing.entries : [],
+          updatedAt: existing?.updatedAt || null
+        };
+        await Promise.all([
+          redisCmd('SADD', 'mpl:users', String(u.id)),
+          redisCmd('SET', userKey, JSON.stringify(record))
+        ]);
+      } catch (err) {
+        // Never block bot replies if Redis is unavailable
+        console.error('Bot user tracking error:', err.message);
+      }
+    }
+    return next();
+  });
 
   bot.command(['start', 'help'], async ctx => {
     const isPrivate = ctx.chat?.type === 'private';

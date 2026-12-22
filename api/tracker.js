@@ -38,13 +38,18 @@ export default async function handler(req, res) {
     const existingRaw = await redisCmd('GET', userKey);
     const existing = existingRaw ? JSON.parse(existingRaw) : null;
 
+    const prevProfile = existing?.profile || {};
     const profile = {
       id: user.id,
-      username: user.username || null,
-      firstName: user.first_name || '',
-      lastName: user.last_name || '',
-      firstSeenAt: existing?.profile?.firstSeenAt || nowIso,
-      lastSeenAt: nowIso
+      username: user.username || prevProfile.username || null,
+      firstName: user.first_name || prevProfile.firstName || '',
+      lastName: user.last_name || prevProfile.lastName || '',
+      firstSeenAt: prevProfile.firstSeenAt || nowIso,
+      lastSeenAt: nowIso,
+      usedBot: Boolean(prevProfile.usedBot),
+      usedApp: true,
+      botUses: prevProfile.botUses || 0,
+      lastCommand: prevProfile.lastCommand || ''
     };
 
     if (req.method === 'GET') {
@@ -52,6 +57,7 @@ export default async function handler(req, res) {
         profile,
         characterName: existing?.characterName || '',
         kpiTarget: existing?.kpiTarget || 60_000_000,
+        dailyLogs: existing?.dailyLogs && typeof existing.dailyLogs === 'object' ? existing.dailyLogs : {},
         entries: Array.isArray(existing?.entries) ? existing.entries : [],
         updatedAt: existing?.updatedAt || null
       };
@@ -64,6 +70,7 @@ export default async function handler(req, res) {
         JSON.stringify({
           characterName: record.characterName,
           kpiTarget: record.kpiTarget,
+          dailyLogs: record.dailyLogs,
           entries: record.entries,
           updatedAt: record.updatedAt,
           isAdmin: isAdminUser(user.id)
@@ -80,17 +87,21 @@ export default async function handler(req, res) {
         Number.isFinite(Number(body.kpiTarget)) && Number(body.kpiTarget) >= 1_000_000
           ? Math.round(Number(body.kpiTarget))
           : existing?.kpiTarget || 60_000_000;
+      const dailyLogs =
+        body.dailyLogs && typeof body.dailyLogs === 'object' && !Array.isArray(body.dailyLogs)
+          ? body.dailyLogs
+          : existing?.dailyLogs || {};
       const entries = Array.isArray(body.entries) ? body.entries.slice(-500) : existing?.entries || [];
       const updatedAt = nowIso;
 
-      const record = { profile, characterName, kpiTarget, entries, updatedAt };
+      const record = { profile, characterName, kpiTarget, dailyLogs, entries, updatedAt };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
 
       res.statusCode = 200;
-      res.end(JSON.stringify({ ok: true, characterName, kpiTarget, entries, updatedAt }));
+      res.end(JSON.stringify({ ok: true, characterName, kpiTarget, dailyLogs, entries, updatedAt }));
       return;
     }
 
