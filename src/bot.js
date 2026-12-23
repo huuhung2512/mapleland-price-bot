@@ -19,15 +19,16 @@ const CACHE_TTL_MS = 15_000;
 
 export const BOT_COMMANDS = [
   { command: 'check', description: 'Báo giá tổng hợp realtime' },
-  { command: 'dam', description: 'chiến viên đa' },
+  { command: 'soso', description: 'Tỷ giá 1M oo → VNĐ (VD: /soso 25m)' },
+  { command: 'bc', description: 'Tạo form báo cáo nhanh (VD: /bc 25m)' },
+  { command: 'chart', description: 'Xem biểu đồ giá (soso, map, dam...)' },
+  { command: 'map', description: 'Chỉ số khu vực chợ lớn' },
+  { command: 'dam', description: 'chiến viên đa (VD: dam 3)' },
   { command: 'lech', description: 'lếch đầu bếch' },
   { command: 'locloc', description: 'lắc đầu bắc premium' },
   { command: 'loc', description: 'lắc đầu bắc' },
-  { command: 'hong', description: 'bink sờ ton' },
-  { command: 'soso', description: 'Quy đổi 1,000,000 oo → VNĐ' },
-  { command: 'map', description: 'Chỉ số khu vực chợ lớn' },
-  { command: 'chart', description: 'Xem biểu đồ giá (soso, map, dam...)' },
-  { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
+  { command: 'hong', description: 'bink sờ ton (VD: hong 450)' },
+  { command: 'huongdan', description: 'Hướng dẫn sử dụng (ghim)' }
 ];
 
 const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.vercel.app/?v=3';
@@ -35,9 +36,10 @@ const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.ver
 const MAIN_KEYBOARD = {
   keyboard: [
     [{ text: '📊 Báo giá tổng hợp' }, { text: '💱 Tỷ giá (soso)' }],
-    [{ text: '📍 Chợ lớn' }, { text: '💎 Chiến viên đa' }],
-    [{ text: '🧢 Lếch đầu bếch' }, { text: '✨ Lắc đầu bắc Pre' }],
-    [{ text: '🗡 Lắc đầu bắc' }, { text: '🔮 Bink sờ ton' }]
+    [{ text: '📈 Chart soso' }, { text: '📍 Chợ lớn' }],
+    [{ text: '💎 Chiến viên đa' }, { text: '🧢 Lếch đầu bếch' }],
+    [{ text: '✨ Lắc đầu bắc Pre' }, { text: '🗡 Lắc đầu bắc' }],
+    [{ text: '🔮 Bink sờ ton' }, { text: '📖 Hướng dẫn' }]
   ],
   resize_keyboard: true,
   is_persistent: true
@@ -48,6 +50,7 @@ const TEXT_SHORTCUTS = {
   'báo giá tổng hợp': { type: 'check' },
   '💱 tỷ giá (soso)': { type: 'soso' },
   'tỷ giá (soso)': { type: 'soso' },
+  '📈 chart soso': { type: 'chart', key: 'soso' },
   '📍 chợ lớn': { type: 'map' },
   'chợ lớn': { type: 'map' },
   '💎 chiến viên đa': { type: 'alias', key: 'dam' },
@@ -59,8 +62,26 @@ const TEXT_SHORTCUTS = {
   '🗡 lắc đầu bắc': { type: 'alias', key: 'loc' },
   'lắc đầu bắc': { type: 'alias', key: 'loc' },
   '🔮 bink sờ ton': { type: 'alias', key: 'hong' },
-  'bink sờ ton': { type: 'alias', key: 'hong' }
+  'bink sờ ton': { type: 'alias', key: 'hong' },
+  '📖 hướng dẫn': { type: 'tutorial' }
 };
+
+/**
+ * Parse a user-entered meso amount string like "25m", "25.5", "25,000,000" into raw oo.
+ * Numbers <= 10000 without suffix are treated as millions (e.g. "25" -> 25,000,000).
+ */
+function parseMesoInput(raw) {
+  if (!raw) return null;
+  const cleaned = String(raw).trim().toLowerCase().replace(/,/g, '').replace(/\s+/g, '');
+  if (!cleaned) return null;
+  const mMatch = cleaned.match(/^(\d+(?:\.\d+)?)m$/);
+  if (mMatch) return Math.round(Number(mMatch[1]) * 1_000_000);
+  const kMatch = cleaned.match(/^(\d+(?:\.\d+)?)k$/);
+  if (kMatch) return Math.round(Number(kMatch[1]) * 1_000);
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num <= 10_000 ? Math.round(num * 1_000_000) : Math.round(num);
+}
 
 const MAP_ICON_URL = 'https://maplestory.io/api/gms/188/mob/8200001/icon?resize=3';
 
@@ -100,6 +121,22 @@ export function createPriceBot(token, { serverless = false } = {}) {
   const itemCache = new Map();
   const mapCache = new Map();
   let mesoCache = { value: null, at: 0 };
+  let customRateCache = { value: null, at: 0 };
+
+  async function getCustomRateCached(bypassCache = false) {
+    if (!bypassCache && customRateCache.at > 0 && Date.now() - customRateCache.at < CACHE_TTL_MS) {
+      return customRateCache.value;
+    }
+    try {
+      const raw = await redisCmd('GET', 'mpl:settings');
+      const val = raw ? JSON.parse(raw)?.customRate1MVnd || null : null;
+      const num = typeof val === 'number' && val > 0 ? val : null;
+      customRateCache = { value: num, at: Date.now() };
+      return num;
+    } catch {
+      return customRateCache.value;
+    }
+  }
 
   async function getItemCached(id, bypassCache = false) {
     const hit = itemCache.get(id);
@@ -149,27 +186,48 @@ export function createPriceBot(token, { serverless = false } = {}) {
       }
     });
 
-    const [itemResults, [mapResult, mesoResult]] = await Promise.all([
+    const [itemResults, [mapResult, mesoResult], customRate1MVnd] = await Promise.all([
       Promise.all(itemPromises),
-      Promise.allSettled([getMapCached(targetMap, bypassCache), getMesoCached(bypassCache)])
+      Promise.allSettled([getMapCached(targetMap, bypassCache), getMesoCached(bypassCache)]),
+      getCustomRateCached(bypassCache)
     ]);
 
-    return { itemResults, mapResult, mesoResult, mapName: targetMap, mapDisplayName };
+    return { itemResults, mapResult, mesoResult, mapName: targetMap, mapDisplayName, customRate1MVnd };
   }
 
-  const HELP_TEXT = [
-    `📊 <b>REALTIME PRICE MONITOR</b>`,
+  const TUTORIAL_TEXT = [
+    `📖 <b>HƯỚNG DẪN SỬ DỤNG BOT</b>`,
     ``,
+    `<b>1. Check giá nhanh (gõ có hoặc không có /):</b>`,
     `<blockquote>` +
       `<tg-emoji emoji-id="6111389904137101932">💎</tg-emoji> <code>dam</code> — chiến viên đa\n` +
       `<tg-emoji emoji-id="6111467308037709820">🧢</tg-emoji> <code>lech</code> — lếch đầu bếch\n` +
       `<tg-emoji emoji-id="6111453057336223376">✨</tg-emoji> <code>locloc</code> — lắc đầu bắc premium\n` +
       `<tg-emoji emoji-id="6111500104407982196">🗡</tg-emoji> <code>loc</code> — lắc đầu bắc\n` +
       `<tg-emoji emoji-id="6111908465603519833">🔮</tg-emoji> <code>hong</code> — bink sờ ton\n` +
-      `💱 <code>soso</code> — Quy đổi 1,000,000 oo → VNĐ` +
+      `📍 <code>/map</code> — giá giao dịch gần nhất chợ lớn\n` +
+      `📊 <code>/check</code> — xem báo giá tổng hợp tất cả` +
       `</blockquote>`,
     ``,
-    `📌 Chọn nút bên dưới hoặc gõ <code>/check</code>, <code>/map</code> để xem giá ngay!`
+    `<b>2. Quy đổi tiền &amp; tính số lượng nhanh:</b>`,
+    `<blockquote>` +
+      `• <code>soso</code> — xem tỷ giá 1M oo → VNĐ\n` +
+      `• <code>soso 25</code> hoặc <code>soso 25m</code> — quy đổi 25M oo ra VNĐ\n` +
+      `• <code>dam 3</code> / <code>hong 450</code> — nhân giá theo số lượng → oo &amp; VNĐ` +
+      `</blockquote>`,
+    ``,
+    `<b>3. Xem biểu đồ giá (Chart kiểu Coin):</b>`,
+    `<blockquote>` +
+      `• <code>/chart</code> (hoặc <code>/chart soso</code>) — biểu đồ 7 ngày soso\n` +
+      `• <code>/chart map</code> — biểu đồ theo giờ chợ lớn\n` +
+      `• <code>/chart dam</code> (hoặc <code>lech</code>, <code>locloc</code>, <code>loc</code>, <code>hong</code>)` +
+      `</blockquote>`,
+    ``,
+    `<b>4. Tạo nhanh form Báo Cáo &amp; Mini App:</b>`,
+    `<blockquote>` +
+      `• <code>bc 25m</code> (hoặc <code>/bc 25000000</code>) — xuất form 3 dòng chạm 1 phát để copy\n` +
+      `• Bấm nút <b>Open App</b> ở góc dưới bên trái để mở bảng giá trực quan, lưu tên nhân vật, xem chart tương tác &amp; theo dõi ngày/tuần.` +
+      `</blockquote>`
   ].join('\n');
 
   async function replyCheck(ctx) {
@@ -192,10 +250,12 @@ export function createPriceBot(token, { serverless = false } = {}) {
     }
   }
 
-  async function replyMesoPrice(ctx) {
+  async function replyMesoPrice(ctx, amountArg = '') {
     try {
-      const g = await getMesoCached();
-      await ctx.reply(formatMesoCard(g), {
+      const [g, customRate] = await Promise.all([getMesoCached(), getCustomRateCached()]);
+      const rawOo = parseMesoInput(amountArg);
+      const millions = rawOo ? rawOo / 1_000_000 : null;
+      await ctx.reply(formatMesoCard(g, customRate, millions), {
         parse_mode: 'HTML',
         reply_markup: makeRefreshKeyboard('refresh:soso', true, 'chart:soso')
       });
@@ -225,15 +285,23 @@ export function createPriceBot(token, { serverless = false } = {}) {
     }
   }
 
-  async function replyAliasPrice(ctx, aliasKey) {
+  async function replyAliasPrice(ctx, aliasKey, qtyArg = '') {
     const entry = config.aliases?.[aliasKey];
     if (!entry || !entry.itemIds?.length) {
       return ctx.reply(`❌ Chưa cấu hình dữ liệu cho lệnh <code>${escapeHtml(aliasKey)}</code>.`, {
         parse_mode: 'HTML'
       });
     }
-    const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id)));
-    const caption = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels);
+    const parsedQty = Number(String(qtyArg || '').replace(/,/g, '').trim());
+    const qty = Number.isFinite(parsedQty) && parsedQty >= 1 ? Math.round(parsedQty) : 1;
+
+    const [results, customRate, mesoRes] = await Promise.all([
+      Promise.allSettled(entry.itemIds.map(id => getItemCached(id))),
+      getCustomRateCached(),
+      getMesoCached().catch(() => null)
+    ]);
+    const effectiveRate = customRate || (mesoRes ? Math.round(mesoRes.pricePer1MVnd) : 0);
+    const caption = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels, qty, effectiveRate);
     const reply_markup = makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true, `chart:alias:${aliasKey}`);
     const primaryId = entry.itemIds[0];
     try {
@@ -248,6 +316,54 @@ export function createPriceBot(token, { serverless = false } = {}) {
         reply_markup,
         link_preview_options: { is_disabled: true }
       });
+    }
+  }
+
+  async function replyQuickReport(ctx, amountArg = '') {
+    const rawOo = parseMesoInput(amountArg);
+    if (!rawOo) {
+      return ctx.reply('⚠️ Nhập số tiền cần báo cáo. VD: <code>bc 25m</code> hoặc <code>/bc 25000000</code>', {
+        parse_mode: 'HTML'
+      });
+    }
+    let charName = '—';
+    if (ctx.from?.id) {
+      try {
+        const raw = await redisCmd('GET', `mpl:user:${ctx.from.id}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.characterName) charName = parsed.characterName;
+        }
+      } catch {}
+    }
+    const vnDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+    const [mm, dd] = vnDate.split('-');
+    const reportText = [
+      `Ngày tháng : ${mm}/${dd}`,
+      `Nhân vật đã chơi : ${charName}`,
+      `MESO : ${formatNumber(rawOo)}`
+    ].join('\n');
+
+    await ctx.reply(
+      `📋 <b>Form báo cáo (chạm để copy):</b>\n<pre>${escapeHtml(reportText)}</pre>`,
+      { parse_mode: 'HTML' }
+    );
+  }
+
+  async function replyTutorial(ctx, shouldPin = true) {
+    const isPrivate = ctx.chat?.type === 'private';
+    const sent = await ctx.reply(TUTORIAL_TEXT, {
+      parse_mode: 'HTML',
+      reply_markup: isPrivate
+        ? MAIN_KEYBOARD
+        : new InlineKeyboard().webApp('📱 Open App', MINI_APP_URL)
+    });
+    if (shouldPin && isPrivate && sent?.message_id) {
+      await ctx.api.pinChatMessage(ctx.chat.id, sent.message_id, { disable_notification: true }).catch(() => {});
     }
   }
 
@@ -349,74 +465,65 @@ export function createPriceBot(token, { serverless = false } = {}) {
 
   const bot = new Bot(token);
 
-  // Track every Telegram user who interacts with the bot in Redis (even if they never open the Mini App)
+  // Track every Telegram user in parallel with the handler so replies stay fast
   bot.use(async (ctx, next) => {
     const u = ctx.from;
+    let trackPromise = null;
     if (u && !u.is_bot && u.id) {
       const cmdText = (ctx.message?.text || ctx.callbackQuery?.data || '').trim().slice(0, 40);
       const userKey = `mpl:user:${u.id}`;
       const nowIso = new Date().toISOString();
-      try {
-        const existingRaw = await redisCmd('GET', userKey);
-        const existing = existingRaw ? JSON.parse(existingRaw) : null;
-        const prevProfile = existing?.profile || {};
-        const record = {
-          ...(existing || {}),
-          profile: {
-            id: u.id,
-            username: u.username || prevProfile.username || null,
-            firstName: u.first_name || prevProfile.firstName || '',
-            lastName: u.last_name || prevProfile.lastName || '',
-            firstSeenAt: prevProfile.firstSeenAt || nowIso,
-            lastSeenAt: nowIso,
-            usedBot: true,
-            usedApp: Boolean(prevProfile.usedApp),
-            botUses: (prevProfile.botUses || 0) + 1,
-            lastCommand: cmdText || prevProfile.lastCommand || ''
-          },
-          characterName: existing?.characterName || '',
-          kpiTarget: existing?.kpiTarget || 60_000_000,
-          dailyLogs: existing?.dailyLogs || {},
-          entries: Array.isArray(existing?.entries) ? existing.entries : [],
-          updatedAt: existing?.updatedAt || null
-        };
-        await Promise.all([
-          redisCmd('SADD', 'mpl:users', String(u.id)),
-          redisCmd('SET', userKey, JSON.stringify(record))
-        ]);
-      } catch (err) {
-        // Never block bot replies if Redis is unavailable
-        console.error('Bot user tracking error:', err.message);
-      }
+      trackPromise = (async () => {
+        try {
+          const existingRaw = await redisCmd('GET', userKey);
+          const existing = existingRaw ? JSON.parse(existingRaw) : null;
+          const prevProfile = existing?.profile || {};
+          const record = {
+            ...(existing || {}),
+            profile: {
+              id: u.id,
+              username: u.username || prevProfile.username || null,
+              firstName: u.first_name || prevProfile.firstName || '',
+              lastName: u.last_name || prevProfile.lastName || '',
+              firstSeenAt: prevProfile.firstSeenAt || nowIso,
+              lastSeenAt: nowIso,
+              usedBot: true,
+              usedApp: Boolean(prevProfile.usedApp),
+              botUses: (prevProfile.botUses || 0) + 1,
+              lastCommand: cmdText || prevProfile.lastCommand || ''
+            },
+            characterName: existing?.characterName || '',
+            kpiTarget: existing?.kpiTarget || 60_000_000,
+            dailyLogs: existing?.dailyLogs || {},
+            entries: Array.isArray(existing?.entries) ? existing.entries : [],
+            updatedAt: existing?.updatedAt || null
+          };
+          await Promise.all([
+            redisCmd('SADD', 'mpl:users', String(u.id)),
+            redisCmd('SET', userKey, JSON.stringify(record))
+          ]);
+        } catch (err) {
+          console.error('Bot user tracking error:', err.message);
+        }
+      })();
     }
-    return next();
+    try {
+      await next();
+    } finally {
+      if (trackPromise) await trackPromise;
+    }
   });
 
-  bot.command(['start', 'help'], async ctx => {
-    const isPrivate = ctx.chat?.type === 'private';
-    if (isPrivate) {
-      await ctx.reply(HELP_TEXT, {
-        parse_mode: 'HTML',
-        reply_markup: MAIN_KEYBOARD
-      });
-      return ctx.reply('📱 Bấm nút bên dưới để mở ứng dụng:', {
-        parse_mode: 'Markdown',
-        reply_markup: new InlineKeyboard().webApp('📱 Open App', MINI_APP_URL)
-      });
-    }
-    return ctx.reply(HELP_TEXT, {
-      parse_mode: 'HTML',
-      reply_markup: new InlineKeyboard().webApp('📱 Mở Bảng Giá (Mini App)', MINI_APP_URL)
-    });
-  });
+  bot.command(['start', 'help', 'huongdan'], ctx => replyTutorial(ctx, true));
 
   bot.command(['check', 'gia'], replyCheck);
-  bot.command(['meso', 'soso'], replyMesoPrice);
+  bot.command(['meso', 'soso'], ctx => replyMesoPrice(ctx, ctx.match?.trim() || ''));
+  bot.command('bc', ctx => replyQuickReport(ctx, ctx.match?.trim() || ''));
   bot.command('map', ctx => replyMapPrice(ctx, ctx.match?.trim() || ''));
   bot.command('chart', ctx => replyChart(ctx, ctx.match?.trim() || 'soso'));
 
   for (const aliasKey of Object.keys(config.aliases || {})) {
-    bot.command(aliasKey, ctx => replyAliasPrice(ctx, aliasKey));
+    bot.command(aliasKey, ctx => replyAliasPrice(ctx, aliasKey, ctx.match?.trim() || ''));
   }
 
   bot.command('items', async ctx => {
@@ -515,8 +622,8 @@ export function createPriceBot(token, { serverless = false } = {}) {
           await editCardMessage(ctx, report, kb);
         }
       } else if (action === 'soso') {
-        const g = await getMesoCached(true);
-        await editCardMessage(ctx, formatMesoCard(g), makeRefreshKeyboard('refresh:soso', true, 'chart:soso'));
+        const [g, customRate] = await Promise.all([getMesoCached(true), getCustomRateCached(true)]);
+        await editCardMessage(ctx, formatMesoCard(g, customRate), makeRefreshKeyboard('refresh:soso', true, 'chart:soso'));
       } else if (action === 'map') {
         const m = await getMapCached(config.mapName, true);
         const shownMap = config.mapDisplayName || config.mapName;
@@ -525,10 +632,15 @@ export function createPriceBot(token, { serverless = false } = {}) {
         const aliasKey = action.slice('alias:'.length);
         const entry = config.aliases?.[aliasKey];
         if (entry?.itemIds?.length) {
-          const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id, true)));
+          const [results, customRate, mesoRes] = await Promise.all([
+            Promise.allSettled(entry.itemIds.map(id => getItemCached(id, true))),
+            getCustomRateCached(true),
+            getMesoCached().catch(() => null)
+          ]);
+          const effectiveRate = customRate || (mesoRes ? Math.round(mesoRes.pricePer1MVnd) : 0);
           await editCardMessage(
             ctx,
-            formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels),
+            formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels, 1, effectiveRate),
             makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true, `chart:alias:${aliasKey}`)
           );
         }
@@ -551,19 +663,33 @@ export function createPriceBot(token, { serverless = false } = {}) {
   });
 
   bot.on('message:text', async ctx => {
-    const text = ctx.message.text.trim().toLowerCase();
+    const rawText = ctx.message.text.trim();
+    const text = rawText.toLowerCase();
     const shortcut = TEXT_SHORTCUTS[text];
     if (shortcut) {
       if (shortcut.type === 'check') return replyCheck(ctx);
       if (shortcut.type === 'soso') return replyMesoPrice(ctx);
       if (shortcut.type === 'map') return replyMapPrice(ctx);
+      if (shortcut.type === 'chart') return replyChart(ctx, shortcut.key);
+      if (shortcut.type === 'tutorial') return replyTutorial(ctx, true);
       if (shortcut.type === 'alias') return replyAliasPrice(ctx, shortcut.key);
     }
-    if (text === 'soso' || text === 'meso') {
-      return replyMesoPrice(ctx);
+
+    const parts = rawText.split(/\s+/);
+    const cmd = parts[0]?.toLowerCase();
+    const arg = parts.slice(1).join(' ');
+
+    if (cmd === 'soso' || cmd === 'meso') {
+      return replyMesoPrice(ctx, arg);
     }
-    if (config.aliases?.[text]) {
-      return replyAliasPrice(ctx, text);
+    if (cmd === 'bc') {
+      return replyQuickReport(ctx, arg);
+    }
+    if (cmd === 'chart') {
+      return replyChart(ctx, arg || 'soso');
+    }
+    if (config.aliases?.[cmd]) {
+      return replyAliasPrice(ctx, cmd, arg);
     }
   });
 

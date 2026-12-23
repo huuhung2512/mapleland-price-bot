@@ -54,7 +54,7 @@ function tgEmoji(key) {
 /**
  * Format a full realtime price report with Telegram blockquote cards.
  */
-export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, mapDisplayName }) {
+export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, mapDisplayName, customRate1MVnd = null }) {
   const nowStr = new Date().toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
@@ -105,11 +105,17 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
   const fxLines = [];
   if (mesoResult.status === 'fulfilled') {
     const g = mesoResult.value;
-    fxLines.push(`💱 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code>${formatPercent(g.changeRate)}`);
-    fxLines.push(`💵 <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>`);
-    fxLines.push(`<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
+    fxLines.push(`💱 Thị trường: <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>/1M oo${formatPercent(g.changeRate)}`);
+    if (customRate1MVnd && customRate1MVnd > 0) {
+      fxLines.push(`📌 Rate cố định: <b>${formatNumber(customRate1MVnd)} VNĐ</b>/1M oo`);
+    }
+    fxLines.push(`🔹 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code> · <i>1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
   } else {
-    fxLines.push(`❌ ${escapeHtml(mesoResult.reason?.message || 'Lỗi tải dữ liệu')}`);
+    if (customRate1MVnd && customRate1MVnd > 0) {
+      fxLines.push(`📌 Rate cố định: <b>${formatNumber(customRate1MVnd)} VNĐ</b>/1M oo`);
+    } else {
+      fxLines.push(`❌ ${escapeHtml(mesoResult.reason?.message || 'Lỗi tải dữ liệu')}`);
+    }
   }
 
   return [
@@ -126,15 +132,23 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
   ].join('\n');
 }
 
-export function formatMesoCard(g) {
-  return [
-    `💱 <b>QUY ĐỔI TỶ GIÁ (soso)</b>`,
-    `<blockquote>` +
-      `🔹 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code>${formatPercent(g.changeRate)}\n` +
-      `💵 <b>1,000,000 oo</b> ≈ <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>\n` +
-      `<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>` +
-      `</blockquote>`
-  ].join('\n');
+export function formatMesoCard(g, customRate1MVnd = null, amountMillions = null) {
+  const effectiveRate = customRate1MVnd && customRate1MVnd > 0 ? customRate1MVnd : Math.round(g.pricePer1MVnd);
+  const lines = [
+    `🔹 Thị trường (1M oo): <code>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</code> (${formatNumber(g.pricePer100MKrw)} KRW/100M)${formatPercent(g.changeRate)}`
+  ];
+  if (customRate1MVnd && customRate1MVnd > 0) {
+    lines.push(`📌 Rate cố định (1M oo): <b>${formatNumber(customRate1MVnd)} VNĐ</b>`);
+  }
+  if (amountMillions !== null && amountMillions > 0) {
+    const totalOo = Math.round(amountMillions * 1_000_000);
+    const totalVnd = Math.round(amountMillions * effectiveRate);
+    lines.push(`━━━━━━━━━━━━━━`);
+    lines.push(`🧮 <b>${formatNumber(totalOo)} oo</b> ≈ <b>${formatNumber(totalVnd)} VNĐ</b>`);
+  } else {
+    lines.push(`<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
+  }
+  return [`💱 <b>QUY ĐỔI TỶ GIÁ (soso)</b>`, `<blockquote>${lines.join('\n')}</blockquote>`].join('\n');
 }
 
 export function formatMapCard(m, shownMap) {
@@ -152,7 +166,7 @@ export function formatMapCard(m, shownMap) {
   return [`📍 <b>CHỈ SỐ KHU VỰC</b>`, `<blockquote>${inner.join('\n')}</blockquote>`].join('\n');
 }
 
-export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels) {
+export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels, qty = 1, ratePer1MVnd = 0) {
   const icon = tgEmoji(aliasKey);
   const inner = [];
   for (let i = 0; i < results.length; i++) {
@@ -164,6 +178,14 @@ export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels) {
       inner.push(
         `${icon} <b>${escapeHtml(name)}</b>\n💵 Giá: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
       );
+      if (qty > 1) {
+        const totalOo = Math.round(it.price * qty);
+        const vndStr =
+          ratePer1MVnd > 0 ? ` (≈ <b>${formatNumber(Math.round((totalOo / 1_000_000) * ratePer1MVnd))} VNĐ</b>)` : '';
+        inner.push(`🧮 x${formatNumber(qty)} = <b>${formatNumber(totalOo)}</b> oo${vndStr}`);
+      } else if (ratePer1MVnd > 0) {
+        inner.push(`🇻🇳 ≈ <code>${formatNumber(Math.round((it.price / 1_000_000) * ratePer1MVnd))} VNĐ</code>`);
+      }
     } else {
       inner.push(`${icon} Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
     }
