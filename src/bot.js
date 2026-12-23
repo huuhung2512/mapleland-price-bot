@@ -400,8 +400,13 @@ export function createPriceBot(token, { serverless = false } = {}) {
     ].join('\n');
 
     await ctx.reply(
-      `📋 <b>Form báo cáo (chạm để copy):</b>\n<pre>${escapeHtml(reportText)}</pre>`,
-      { parse_mode: 'HTML' }
+      `📋 <b>BÁO CÁO NGÀY ${escapeHtml(mm)}/${escapeHtml(dd)}</b>\n<blockquote>${escapeHtml(reportText)}</blockquote>`,
+      {
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [[{ text: '📋 Copy báo cáo', copy_text: { text: reportText } }]]
+        }
+      }
     );
   }
 
