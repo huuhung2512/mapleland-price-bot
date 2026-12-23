@@ -13,10 +13,16 @@ export function formatNumber(num) {
   return Number(num).toLocaleString('en-US');
 }
 
-export function formatPercent(pct) {
+export function formatTrend(pct) {
   if (pct === null || pct === undefined || Number.isNaN(pct)) return '';
-  const sign = pct > 0 ? '+' : '';
-  return ` (${sign}${pct.toFixed(2)}%)`;
+  if (pct > 0) return `▲ ${pct.toFixed(1)}%`;
+  if (pct < 0) return `▼ ${Math.abs(pct).toFixed(1)}%`;
+  return `0.0%`;
+}
+
+export function formatPercent(pct) {
+  const t = formatTrend(pct);
+  return t ? `  ${t}` : '';
 }
 
 /**
@@ -36,138 +42,120 @@ export function formatVnTime(isoStr) {
   });
 }
 
-const CUSTOM_EMOJIS = {
-  dam: { id: '6111389904137101932', fallback: '💎' },
-  lech: { id: '6111467308037709820', fallback: '🧢' },
-  locloc: { id: '6111453057336223376', fallback: '✨' },
-  loc: { id: '6111500104407982196', fallback: '🗡' },
-  hong: { id: '6111908465603519833', fallback: '🔮' },
-  cholon: { id: '6111453057336223377', fallback: '📍' }
-};
+function padRight(str, len) {
+  const s = String(str ?? '');
+  return s.length >= len ? s.slice(0, len) : s + ' '.repeat(len - s.length);
+}
 
-function tgEmoji(key) {
-  const entry = CUSTOM_EMOJIS[key];
-  if (!entry) return '🔹';
-  return `<tg-emoji emoji-id="${entry.id}">${entry.fallback}</tg-emoji>`;
+function padLeft(str, len) {
+  const s = String(str ?? '');
+  return s.length >= len ? s : ' '.repeat(len - s.length) + s;
 }
 
 /**
- * Format a full realtime price report with Telegram blockquote cards.
+ * Minimalist, aligned full realtime price report for Telegram chat.
  */
 export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, mapDisplayName, customRate1MVnd = null }) {
-  const nowStr = new Date().toLocaleString('vi-VN', {
+  const nowStr = new Date().toLocaleTimeString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    day: '2-digit',
-    month: '2-digit'
+    minute: '2-digit'
   });
 
-  const itemLines = [];
-  if (itemResults.length === 0) {
-    itemLines.push(`Chưa có mục nào.`);
-  } else {
-    for (const res of itemResults) {
-      const tag = res.alias ? `[<b>${escapeHtml(res.alias)}</b>] ` : '';
-      const icon = res.alias ? tgEmoji(res.alias) : '🔹';
-      if (res.status === 'fulfilled') {
-        const it = res.value;
-        const label = res.displayName || it.name;
-        itemLines.push(
-          `${icon} ${tag}<b>${escapeHtml(label)}</b>: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
-        );
-      } else {
-        itemLines.push(`${icon} ${tag}Mã <code>${escapeHtml(res.id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
-      }
-    }
-  }
-
-  const shownMap = mapDisplayName || mapName;
-  const mapLines = [];
-  if (mapResult.status === 'fulfilled') {
-    const m = mapResult.value;
-    mapLines.push(`${tgEmoji('cholon')} <b>${escapeHtml(mapDisplayName || m.mapName)}</b>`);
-    if (m.lastTrade) {
-      const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
-      mapLines.push(
-        `💵 Vừa GD: <code>${formatNumber(m.lastTrade.price)}</code> oo (${side}, ${escapeHtml(formatVnTime(m.lastTrade.time))})`
-      );
-    } else if (m.latestPrice !== null) {
-      mapLines.push(
-        `💵 Giờ gần nhất: <code>${formatNumber(m.latestPrice)}</code> oo (${m.latestTradeCount} GD)`
-      );
-    }
-  } else {
-    mapLines.push(`📍 <b>${escapeHtml(shownMap)}</b>: ❌ ${escapeHtml(mapResult.reason?.message || 'Lỗi')}`);
-  }
-
+  // 1. SOSO (FX)
   const fxLines = [];
   if (mesoResult.status === 'fulfilled') {
     const g = mesoResult.value;
-    fxLines.push(`💱 Thị trường: <b>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</b>/1M oo${formatPercent(g.changeRate)}`);
+    const trend = formatTrend(g.changeRate);
+    fxLines.push(`Thị trường  <b>${formatNumber(Math.round(g.pricePer1MVnd))}đ</b>${trend ? `  ${trend}` : ''}`);
     if (customRate1MVnd && customRate1MVnd > 0) {
-      fxLines.push(`📌 Rate cố định: <b>${formatNumber(customRate1MVnd)} VNĐ</b>/1M oo`);
+      fxLines.push(`Cố định     <b>${formatNumber(customRate1MVnd)}đ</b>`);
     }
-    fxLines.push(`🔹 Mốc 100M oo: <code>${formatNumber(g.pricePer100MKrw)} KRW</code> · <i>1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
+    fxLines.push(`<i>100M: ${formatNumber(g.pricePer100MKrw)} KRW · 1 KRW ≈ ${g.krwToVnd.toFixed(2)}đ</i>`);
+  } else if (customRate1MVnd && customRate1MVnd > 0) {
+    fxLines.push(`Cố định     <b>${formatNumber(customRate1MVnd)}đ</b>`);
   } else {
-    if (customRate1MVnd && customRate1MVnd > 0) {
-      fxLines.push(`📌 Rate cố định: <b>${formatNumber(customRate1MVnd)} VNĐ</b>/1M oo`);
+    fxLines.push(`Lỗi: ${escapeHtml(mesoResult.reason?.message || 'không tải được')}`);
+  }
+
+  // 2. Area (chợ lớn)
+  const shownMap = mapDisplayName || mapName;
+  let areaLine = '';
+  if (mapResult.status === 'fulfilled') {
+    const m = mapResult.value;
+    if (m.lastTrade) {
+      const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
+      areaLine = `<b>${formatNumber(m.lastTrade.price)} oo</b>  <i>(${side} · ${escapeHtml(formatVnTime(m.lastTrade.time))})</i>`;
+    } else if (m.latestPrice !== null) {
+      areaLine = `<b>${formatNumber(m.latestPrice)} oo</b>  <i>(${m.latestTradeCount} GD)</i>`;
+    }
+  } else {
+    areaLine = `Lỗi: ${escapeHtml(mapResult.reason?.message || 'không tải được')}`;
+  }
+
+  // 3. Monospace aligned items table
+  const rows = [];
+  for (const res of itemResults) {
+    const alias = (res.alias || res.id).padEnd(7, ' ');
+    if (res.status === 'fulfilled') {
+      const it = res.value;
+      const priceStr = padLeft(formatNumber(it.price), 10);
+      const trendStr = padLeft(formatTrend(it.changePercent), 8);
+      rows.push(`${alias} ${priceStr} oo  ${trendStr}`);
     } else {
-      fxLines.push(`❌ ${escapeHtml(mesoResult.reason?.message || 'Lỗi tải dữ liệu')}`);
+      rows.push(`${alias} Lỗi tải dữ liệu`);
     }
   }
 
   return [
-    `📊 <b>BÁO GIÁ REALTIME</b>  •  <i>${escapeHtml(nowStr)}</i>`,
+    `<b>BÁO GIÁ</b>  ·  <i>${escapeHtml(nowStr)}</i>`,
     '',
-    `📦 <b>Danh mục theo dõi</b>`,
-    `<blockquote>${itemLines.join('\n')}</blockquote>`,
+    `<b>SOSO</b> (1M oo)`,
+    `<blockquote>${fxLines.join('\n')}</blockquote>`,
     '',
-    `📍 <b>Chỉ số khu vực</b>`,
-    `<blockquote>${mapLines.join('\n')}</blockquote>`,
+    `<b>${escapeHtml(shownMap.toUpperCase())}</b>`,
+    `<blockquote>${areaLine}</blockquote>`,
     '',
-    `💱 <b>Quy đổi tỷ giá (soso)</b>`,
-    `<blockquote>${fxLines.join('\n')}</blockquote>`
+    `<b>DANH MỤC</b>`,
+    `<pre>${escapeHtml(rows.join('\n'))}</pre>`
   ].join('\n');
 }
 
 export function formatMesoCard(g, customRate1MVnd = null, amountMillions = null) {
   const effectiveRate = customRate1MVnd && customRate1MVnd > 0 ? customRate1MVnd : Math.round(g.pricePer1MVnd);
+  const trend = formatTrend(g.changeRate);
   const lines = [
-    `🔹 Thị trường (1M oo): <code>${formatNumber(Math.round(g.pricePer1MVnd))} VNĐ</code> (${formatNumber(g.pricePer100MKrw)} KRW/100M)${formatPercent(g.changeRate)}`
+    `Thị trường   <b>${formatNumber(Math.round(g.pricePer1MVnd))}đ</b> / 1M${trend ? `  ${trend}` : ''}`
   ];
   if (customRate1MVnd && customRate1MVnd > 0) {
-    lines.push(`📌 Rate cố định (1M oo): <b>${formatNumber(customRate1MVnd)} VNĐ</b>`);
+    lines.push(`Cố định      <b>${formatNumber(customRate1MVnd)}đ</b> / 1M`);
   }
+  lines.push(`<i>100M: ${formatNumber(g.pricePer100MKrw)} KRW · 1 KRW ≈ ${g.krwToVnd.toFixed(2)}đ</i>`);
+
   if (amountMillions !== null && amountMillions > 0) {
     const totalOo = Math.round(amountMillions * 1_000_000);
     const totalVnd = Math.round(amountMillions * effectiveRate);
-    lines.push(`━━━━━━━━━━━━━━`);
-    lines.push(`🧮 <b>${formatNumber(totalOo)} oo</b> ≈ <b>${formatNumber(totalVnd)} VNĐ</b>`);
-  } else {
-    lines.push(`<i>Tỷ giá: 1 KRW ≈ ${g.krwToVnd.toFixed(2)} VNĐ</i>`);
+    lines.push(`—`);
+    lines.push(`<b>${formatNumber(totalOo)} oo</b>  ≈  <b>${formatNumber(totalVnd)}đ</b>`);
   }
-  return [`💱 <b>QUY ĐỔI TỶ GIÁ (soso)</b>`, `<blockquote>${lines.join('\n')}</blockquote>`].join('\n');
+
+  return [`<b>TỶ GIÁ SOSO</b>`, `<blockquote>${lines.join('\n')}</blockquote>`].join('\n');
 }
 
 export function formatMapCard(m, shownMap) {
-  const inner = [`${tgEmoji('cholon')} Khu vực: <b>${escapeHtml(shownMap)}</b>`];
+  const inner = [];
   if (m.lastTrade) {
     const side = m.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán';
-    inner.push(
-      `💵 Vừa giao dịch: <b>${formatNumber(m.lastTrade.price)}</b> oo (${side}, ${escapeHtml(formatVnTime(m.lastTrade.time))})`
-    );
+    inner.push(`Vừa GD    <b>${formatNumber(m.lastTrade.price)} oo</b>  <i>(${side} · ${escapeHtml(formatVnTime(m.lastTrade.time))})</i>`);
   }
   if (m.latestPrice !== null) {
-    inner.push(`📊 TB giờ gần nhất: <code>${formatNumber(m.latestPrice)}</code> oo (${m.latestTradeCount} GD)`);
-    inner.push(`📈 TB ${m.sampleHours}h gần nhất: <code>${formatNumber(m.avg24hPrice)}</code> oo`);
+    inner.push(`TB giờ    <code>${formatNumber(m.latestPrice)} oo</code>  <i>(${m.latestTradeCount} GD)</i>`);
+    inner.push(`TB ${m.sampleHours}h     <code>${formatNumber(m.avg24hPrice)} oo</code>`);
   }
-  return [`📍 <b>CHỈ SỐ KHU VỰC</b>`, `<blockquote>${inner.join('\n')}</blockquote>`].join('\n');
+  return [`<b>${escapeHtml(shownMap.toUpperCase())}</b>`, `<blockquote>${inner.join('\n')}</blockquote>`].join('\n');
 }
 
 export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels, qty = 1, ratePer1MVnd = 0) {
-  const icon = tgEmoji(aliasKey);
   const inner = [];
   for (let i = 0; i < results.length; i++) {
     const res = results[i];
@@ -175,23 +163,23 @@ export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels, q
     if (res.status === 'fulfilled') {
       const it = res.value;
       const name = itemLabels?.[id] || it.name;
-      inner.push(
-        `${icon} <b>${escapeHtml(name)}</b>\n💵 Giá: <code>${formatNumber(it.price)}</code> oo${formatPercent(it.changePercent)}`
-      );
+      const trend = formatTrend(it.changePercent);
+      inner.push(`<b>${escapeHtml(name)}</b>`);
+      inner.push(`Giá    <b>${formatNumber(it.price)} oo</b>${trend ? `  ${trend}` : ''}`);
       if (qty > 1) {
         const totalOo = Math.round(it.price * qty);
         const vndStr =
-          ratePer1MVnd > 0 ? ` (≈ <b>${formatNumber(Math.round((totalOo / 1_000_000) * ratePer1MVnd))} VNĐ</b>)` : '';
-        inner.push(`🧮 x${formatNumber(qty)} = <b>${formatNumber(totalOo)}</b> oo${vndStr}`);
+          ratePer1MVnd > 0 ? `  ≈  <b>${formatNumber(Math.round((totalOo / 1_000_000) * ratePer1MVnd))}đ</b>` : '';
+        inner.push(`x${formatNumber(qty)}    <b>${formatNumber(totalOo)} oo</b>${vndStr}`);
       } else if (ratePer1MVnd > 0) {
-        inner.push(`🇻🇳 ≈ <code>${formatNumber(Math.round((it.price / 1_000_000) * ratePer1MVnd))} VNĐ</code>`);
+        inner.push(`VNĐ    <code>≈ ${formatNumber(Math.round((it.price / 1_000_000) * ratePer1MVnd))}đ</code>`);
       }
     } else {
-      inner.push(`${icon} Mã <code>${escapeHtml(id)}</code>: ❌ ${escapeHtml(res.reason?.message || 'Lỗi')}`);
+      inner.push(`Mã <code>${escapeHtml(id)}</code>: Lỗi ${escapeHtml(res.reason?.message || 'tải dữ liệu')}`);
     }
   }
   return [
-    `📦 <b>${escapeHtml(aliasKey.toUpperCase())}</b> — ${escapeHtml(label)}`,
+    `<b>${escapeHtml(aliasKey.toUpperCase())}</b>  ·  <i>${escapeHtml(label)}</i>`,
     `<blockquote>${inner.join('\n')}</blockquote>`
   ].join('\n');
 }

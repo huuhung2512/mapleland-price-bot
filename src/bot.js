@@ -36,24 +36,23 @@ const MINI_APP_URL = process.env.MINI_APP_URL || 'https://realtime-price-bot.ver
 
 const MAIN_KEYBOARD = {
   keyboard: [
-    [{ text: '📊 Báo giá tổng hợp' }, { text: '💱 Tỷ giá (soso)' }],
-    [{ text: '📈 Chart soso' }, { text: '📍 Chợ lớn' }],
-    [{ text: '💎 Chiến viên đa' }, { text: '🧢 Lếch đầu bếch' }],
-    [{ text: '✨ Lắc đầu bắc Pre' }, { text: '🗡 Lắc đầu bắc' }],
-    [{ text: '🔮 Bink sờ ton' }, { text: '📖 Hướng dẫn' }]
+    [{ text: 'Bảng giá' }, { text: 'Tỷ giá soso' }],
+    [{ text: 'Chợ lớn' }, { text: 'Hướng dẫn' }]
   ],
   resize_keyboard: true,
   is_persistent: true
 };
 
 const TEXT_SHORTCUTS = {
+  'bảng giá': { type: 'check' },
   '📊 báo giá tổng hợp': { type: 'check' },
   'báo giá tổng hợp': { type: 'check' },
+  'tỷ giá soso': { type: 'soso' },
   '💱 tỷ giá (soso)': { type: 'soso' },
   'tỷ giá (soso)': { type: 'soso' },
   '📈 chart soso': { type: 'chart', key: 'soso' },
-  '📍 chợ lớn': { type: 'map' },
   'chợ lớn': { type: 'map' },
+  '📍 chợ lớn': { type: 'map' },
   '💎 chiến viên đa': { type: 'alias', key: 'dam' },
   'chiến viên đa': { type: 'alias', key: 'dam' },
   '🧢 lếch đầu bếch': { type: 'alias', key: 'lech' },
@@ -64,6 +63,7 @@ const TEXT_SHORTCUTS = {
   'lắc đầu bắc': { type: 'alias', key: 'loc' },
   '🔮 bink sờ ton': { type: 'alias', key: 'hong' },
   'bink sờ ton': { type: 'alias', key: 'hong' },
+  'hướng dẫn': { type: 'tutorial' },
   '📖 hướng dẫn': { type: 'tutorial' }
 };
 
@@ -84,19 +84,13 @@ function parseMesoInput(raw) {
   return num <= 10_000 ? Math.round(num * 1_000_000) : Math.round(num);
 }
 
-const MAP_ICON_URL = 'https://maplestory.io/api/gms/188/mob/8200001/icon?resize=3';
-
-function getItemIconUrl(itemId) {
-  return `https://maplestory.io/api/GMS/200/item/${itemId}/icon?resize=4`;
-}
-
 function makeRefreshKeyboard(refreshData, includeAllButton = true, chartData = null) {
-  const kb = new InlineKeyboard().text('🔄 Làm mới', refreshData);
+  const kb = new InlineKeyboard().text('Làm mới', refreshData);
   if (chartData) {
-    kb.text('📈 Chart', chartData);
+    kb.text('Biểu đồ', chartData);
   }
   if (includeAllButton) {
-    kb.text('📊 Tất cả', 'refresh:check');
+    kb.text('Bảng giá', 'refresh:check');
   }
   return kb;
 }
@@ -197,56 +191,50 @@ export function createPriceBot(token, { serverless = false } = {}) {
   }
 
   const TUTORIAL_TEXT = [
-    `📖 <b>HƯỚNG DẪN SỬ DỤNG BOT</b>`,
+    `<b>HƯỚNG DẪN SỬ DỤNG</b>`,
     ``,
-    `<b>1. Check giá nhanh (gõ có hoặc không có /):</b>`,
+    `<b>Check giá nhanh</b> <i>(có hoặc không cần /)</i>`,
     `<blockquote>` +
-      `<tg-emoji emoji-id="6111389904137101932">💎</tg-emoji> <code>dam</code> — chiến viên đa\n` +
-      `<tg-emoji emoji-id="6111467308037709820">🧢</tg-emoji> <code>lech</code> — lếch đầu bếch\n` +
-      `<tg-emoji emoji-id="6111453057336223376">✨</tg-emoji> <code>locloc</code> — lắc đầu bắc premium\n` +
-      `<tg-emoji emoji-id="6111500104407982196">🗡</tg-emoji> <code>loc</code> — lắc đầu bắc\n` +
-      `<tg-emoji emoji-id="6111908465603519833">🔮</tg-emoji> <code>hong</code> — bink sờ ton\n` +
-      `📍 <code>/map</code> — giá giao dịch gần nhất chợ lớn\n` +
-      `📊 <code>/check</code> — xem báo giá tổng hợp tất cả` +
+      `<code>dam</code> · chiến viên đa\n` +
+      `<code>lech</code> · lếch đầu bếch\n` +
+      `<code>locloc</code> · lắc đầu bắc pre\n` +
+      `<code>loc</code> · lắc đầu bắc\n` +
+      `<code>hong</code> · bink sờ ton\n` +
+      `<code>/map</code> · giá giao dịch gần nhất chợ lớn\n` +
+      `<code>/check</code> · bảng giá tổng hợp` +
       `</blockquote>`,
     ``,
-    `<b>2. Quy đổi tiền &amp; tính số lượng nhanh:</b>`,
+    `<b>Quy đổi &amp; Biểu đồ</b>`,
     `<blockquote>` +
-      `• <code>soso</code> — xem tỷ giá 1M oo → VNĐ\n` +
-      `• <code>soso 25</code> hoặc <code>soso 25m</code> — quy đổi 25M oo ra VNĐ\n` +
-      `• <code>dam 3</code> / <code>hong 450</code> — nhân giá theo số lượng → oo &amp; VNĐ` +
+      `<code>soso 25m</code> · quy đổi 25M oo sang VNĐ\n` +
+      `<code>dam 3</code> · nhân giá theo số lượng\n` +
+      `<code>/chart</code> · biểu đồ soso <i>(hoặc /chart map, /chart dam...)</i>` +
       `</blockquote>`,
     ``,
-    `<b>3. Xem biểu đồ giá (Chart kiểu Coin):</b>`,
+    `<b>Báo cáo nhanh</b>`,
     `<blockquote>` +
-      `• <code>/chart</code> (hoặc <code>/chart soso</code>) — biểu đồ 7 ngày soso\n` +
-      `• <code>/chart map</code> — biểu đồ theo giờ chợ lớn\n` +
-      `• <code>/chart dam</code> (hoặc <code>lech</code>, <code>locloc</code>, <code>loc</code>, <code>hong</code>)` +
+      `<code>/setname TênNV</code> · lưu tên nhân vật <i>(nhập 1 lần)</i>\n` +
+      `<code>bc 25m</code> · tạo form báo cáo 1 chạm copy` +
       `</blockquote>`,
     ``,
-    `<b>4. Tạo nhanh form Báo Cáo &amp; Mini App:</b>`,
-    `<blockquote>` +
-      `• <code>/setname 개독의삶</code> — lưu tên nhân vật (chỉ cần nhập 1 lần)\n` +
-      `• <code>bc 25m</code> (hoặc <code>/bc 25000000</code>) — xuất form 3 dòng chạm 1 phát để copy\n` +
-      `• Bấm nút <b>Open App</b> ở góc dưới bên trái để mở bảng giá trực quan, lưu tên nhân vật, xem chart tương tác &amp; theo dõi ngày/tuần.` +
-      `</blockquote>`
+    `<i>Mở góc dưới bên trái (Open App) để dùng bảng giá trực quan và theo dõi ngày/tuần.</i>`
   ].join('\n');
 
   async function replyCheck(ctx) {
-    const waitMsg = await ctx.reply('⏳ Đang lấy giá realtime...');
+    const waitMsg = await ctx.reply('Đang tải dữ liệu...');
     try {
       const data = await fetchAllPrices();
       const report = formatFullReport(data);
       await ctx.api.editMessageText(ctx.chat.id, waitMsg.message_id, report, {
         parse_mode: 'HTML',
-        reply_markup: makeRefreshKeyboard('refresh:check', false),
+        reply_markup: makeRefreshKeyboard('refresh:check', false, 'chart:soso'),
         link_preview_options: { is_disabled: true }
       });
     } catch (err) {
       await ctx.api.editMessageText(
         ctx.chat.id,
         waitMsg.message_id,
-        `❌ Lỗi khi lấy giá: ${escapeHtml(err.message)}`,
+        `Lỗi tải dữ liệu: ${escapeHtml(err.message)}`,
         { parse_mode: 'HTML' }
       );
     }
@@ -262,7 +250,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
         reply_markup: makeRefreshKeyboard('refresh:soso', true, 'chart:soso')
       });
     } catch (err) {
-      await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
+      await ctx.reply(`Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }
   }
 
@@ -271,26 +259,18 @@ export function createPriceBot(token, { serverless = false } = {}) {
     const shownMap = arg ? arg : config.mapDisplayName || targetMap;
     try {
       const m = await getMapCached(targetMap);
-      const caption = formatMapCard(m, arg ? m.mapName : shownMap);
+      const text = formatMapCard(m, arg ? m.mapName : shownMap);
       const reply_markup = makeRefreshKeyboard('refresh:map', true, arg ? null : 'chart:map');
-      if (!arg) {
-        try {
-          await ctx.replyWithPhoto(MAP_ICON_URL, { caption, parse_mode: 'HTML', reply_markup });
-          return;
-        } catch {
-          // Fallback to text if photo upload fails
-        }
-      }
-      await ctx.reply(caption, { parse_mode: 'HTML', reply_markup });
+      await ctx.reply(text, { parse_mode: 'HTML', reply_markup });
     } catch (err) {
-      await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
+      await ctx.reply(`Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }
   }
 
   async function replyAliasPrice(ctx, aliasKey, qtyArg = '') {
     const entry = config.aliases?.[aliasKey];
     if (!entry || !entry.itemIds?.length) {
-      return ctx.reply(`❌ Chưa cấu hình dữ liệu cho lệnh <code>${escapeHtml(aliasKey)}</code>.`, {
+      return ctx.reply(`Chưa cấu hình dữ liệu cho lệnh <code>${escapeHtml(aliasKey)}</code>.`, {
         parse_mode: 'HTML'
       });
     }
@@ -303,22 +283,13 @@ export function createPriceBot(token, { serverless = false } = {}) {
       getMesoCached().catch(() => null)
     ]);
     const effectiveRate = customRate || (mesoRes ? Math.round(mesoRes.pricePer1MVnd) : 0);
-    const caption = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels, qty, effectiveRate);
+    const text = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels, qty, effectiveRate);
     const reply_markup = makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true, `chart:alias:${aliasKey}`);
-    const primaryId = entry.itemIds[0];
-    try {
-      await ctx.replyWithPhoto(getItemIconUrl(primaryId), {
-        caption,
-        parse_mode: 'HTML',
-        reply_markup
-      });
-    } catch {
-      await ctx.reply(caption, {
-        parse_mode: 'HTML',
-        reply_markup,
-        link_preview_options: { is_disabled: true }
-      });
-    }
+    await ctx.reply(text, {
+      parse_mode: 'HTML',
+      reply_markup,
+      link_preview_options: { is_disabled: true }
+    });
   }
 
   async function replySetName(ctx, nameArg = '') {
@@ -356,7 +327,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
         redisCmd('SET', userKey, JSON.stringify(record))
       ]);
       await ctx.reply(
-        `✅ Đã lưu tên nhân vật: <b>${escapeHtml(name)}</b>\nGiờ bạn có thể gõ <code>bc 25m</code> để tạo báo cáo ngay!`,
+        `Đã lưu tên nhân vật: <b>${escapeHtml(name)}</b>\nDùng <code>bc 25m</code> để tạo form báo cáo.`,
         { parse_mode: 'HTML' }
       );
     } catch (err) {
@@ -400,11 +371,11 @@ export function createPriceBot(token, { serverless = false } = {}) {
     ].join('\n');
 
     await ctx.reply(
-      `📋 <b>BÁO CÁO NGÀY ${escapeHtml(mm)}/${escapeHtml(dd)}</b>\n<blockquote>${escapeHtml(reportText)}</blockquote>`,
+      `<b>BÁO CÁO</b>  ·  <i>${escapeHtml(mm)}/${escapeHtml(dd)}</i>\n<blockquote>${escapeHtml(reportText)}</blockquote>`,
       {
         parse_mode: 'HTML',
         reply_markup: {
-          inline_keyboard: [[{ text: '📋 Copy báo cáo', copy_text: { text: reportText } }]]
+          inline_keyboard: [[{ text: 'Copy báo cáo', copy_text: { text: reportText } }]]
         }
       }
     );
@@ -744,20 +715,20 @@ export function createPriceBot(token, { serverless = false } = {}) {
           );
         }
       }
-      await ctx.answerCallbackQuery({ text: '✅ Đã cập nhật!' });
+      await ctx.answerCallbackQuery({ text: 'Đã cập nhật' });
     } catch (err) {
       // Ignore "message is not modified" error when price hasn't changed
       if (String(err.message || '').includes('message is not modified')) {
-        await ctx.answerCallbackQuery({ text: '👌 Giá chưa thay đổi' });
+        await ctx.answerCallbackQuery({ text: 'Giá chưa thay đổi' });
       } else {
-        await ctx.answerCallbackQuery({ text: '❌ Lỗi cập nhật, thử lại sau', show_alert: false });
+        await ctx.answerCallbackQuery({ text: 'Lỗi cập nhật, thử lại sau', show_alert: false });
       }
     }
   });
 
   bot.callbackQuery(/^chart:(.+)$/, async ctx => {
     const target = ctx.match[1];
-    await ctx.answerCallbackQuery({ text: '📈 Đang vẽ biểu đồ...' }).catch(() => {});
+    await ctx.answerCallbackQuery({ text: 'Đang vẽ biểu đồ...' }).catch(() => {});
     await replyChart(ctx, target);
   });
 
