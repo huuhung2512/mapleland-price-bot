@@ -21,6 +21,7 @@ export const BOT_COMMANDS = [
   { command: 'check', description: 'Báo giá tổng hợp realtime' },
   { command: 'soso', description: 'Tỷ giá 1M oo → VNĐ (VD: /soso 25m)' },
   { command: 'bc', description: 'Tạo form báo cáo nhanh (VD: /bc 25m)' },
+  { command: 'setname', description: 'Lưu tên nhân vật để báo cáo' },
   { command: 'chart', description: 'Xem biểu đồ giá (soso, map, dam...)' },
   { command: 'map', description: 'Chỉ số khu vực chợ lớn' },
   { command: 'dam', description: 'chiến viên đa (VD: dam 3)' },
@@ -225,6 +226,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
     ``,
     `<b>4. Tạo nhanh form Báo Cáo &amp; Mini App:</b>`,
     `<blockquote>` +
+      `• <code>/setname 개독의삶</code> — lưu tên nhân vật (chỉ cần nhập 1 lần)\n` +
       `• <code>bc 25m</code> (hoặc <code>/bc 25000000</code>) — xuất form 3 dòng chạm 1 phát để copy\n` +
       `• Bấm nút <b>Open App</b> ở góc dưới bên trái để mở bảng giá trực quan, lưu tên nhân vật, xem chart tương tác &amp; theo dõi ngày/tuần.` +
       `</blockquote>`
@@ -319,6 +321,49 @@ export function createPriceBot(token, { serverless = false } = {}) {
     }
   }
 
+  async function replySetName(ctx, nameArg = '') {
+    const name = String(nameArg || '').trim().slice(0, 60);
+    if (!name) {
+      return ctx.reply('⚠️ Nhập tên nhân vật. VD: <code>/setname 개독의삶</code>', { parse_mode: 'HTML' });
+    }
+    const uid = ctx.from?.id;
+    if (!uid) return;
+    try {
+      const userKey = `mpl:user:${uid}`;
+      const existingRaw = await redisCmd('GET', userKey);
+      const existing = existingRaw ? JSON.parse(existingRaw) : {};
+      const nowIso = new Date().toISOString();
+      const record = {
+        ...existing,
+        profile: {
+          ...(existing.profile || {}),
+          id: uid,
+          username: ctx.from.username || existing.profile?.username || null,
+          firstName: ctx.from.first_name || existing.profile?.firstName || '',
+          lastName: ctx.from.last_name || existing.profile?.lastName || '',
+          firstSeenAt: existing.profile?.firstSeenAt || nowIso,
+          lastSeenAt: nowIso,
+          usedBot: true
+        },
+        characterName: name,
+        kpiTarget: existing.kpiTarget || 60_000_000,
+        dailyLogs: existing.dailyLogs || {},
+        entries: Array.isArray(existing.entries) ? existing.entries : [],
+        updatedAt: nowIso
+      };
+      await Promise.all([
+        redisCmd('SADD', 'mpl:users', String(uid)),
+        redisCmd('SET', userKey, JSON.stringify(record))
+      ]);
+      await ctx.reply(
+        `✅ Đã lưu tên nhân vật: <b>${escapeHtml(name)}</b>\nGiờ bạn có thể gõ <code>bc 25m</code> để tạo báo cáo ngay!`,
+        { parse_mode: 'HTML' }
+      );
+    } catch (err) {
+      await ctx.reply(`❌ Lỗi lưu tên nhân vật: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
+    }
+  }
+
   async function replyQuickReport(ctx, amountArg = '') {
     const rawOo = parseMesoInput(amountArg);
     if (!rawOo) {
@@ -326,15 +371,21 @@ export function createPriceBot(token, { serverless = false } = {}) {
         parse_mode: 'HTML'
       });
     }
-    let charName = '—';
+    let charName = '';
     if (ctx.from?.id) {
       try {
         const raw = await redisCmd('GET', `mpl:user:${ctx.from.id}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed?.characterName) charName = parsed.characterName;
+          if (parsed?.characterName) charName = String(parsed.characterName).trim();
         }
       } catch {}
+    }
+    if (!charName) {
+      return ctx.reply(
+        `⚠️ Bạn chưa cấu hình <b>Tên nhân vật</b>!\nHãy gõ: <code>/setname TênNhânVật</code> (VD: <code>/setname 개독의삶</code>) rồi dùng lại lệnh <code>bc</code> nhé.`,
+        { parse_mode: 'HTML' }
+      );
     }
     const vnDate = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Ho_Chi_Minh',
@@ -519,8 +570,51 @@ export function createPriceBot(token, { serverless = false } = {}) {
   bot.command(['check', 'gia'], replyCheck);
   bot.command(['meso', 'soso'], ctx => replyMesoPrice(ctx, ctx.match?.trim() || ''));
   bot.command('bc', ctx => replyQuickReport(ctx, ctx.match?.trim() || ''));
+  bot.command('setname', ctx => replySetName(ctx, ctx.match?.trim() || ''));
   bot.command('map', ctx => replyMapPrice(ctx, ctx.match?.trim() || ''));
   bot.command('chart', ctx => replyChart(ctx, ctx.match?.trim() || 'soso'));
+
+  bot.command('pinall', async ctx => {
+    if (!isAdmin(ctx)) {
+      return ctx.reply('⛔ Lệnh này chỉ dành cho quản trị viên.');
+    }
+    const statusMsg = await ctx.reply('⏳ Đang gửi & ghim hướng dẫn cho tất cả user...');
+    try {
+      const userIds = await redisCmd('SMEMBERS', 'mpl:users');
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        return ctx.api.editMessageText(ctx.chat.id, statusMsg.message_id, '📭 Chưa có user nào trong danh sách.');
+      }
+      let okCount = 0;
+      let failCount = 0;
+      for (const uid of userIds) {
+        try {
+          const sent = await ctx.api.sendMessage(Number(uid), TUTORIAL_TEXT, {
+            parse_mode: 'HTML',
+            reply_markup: MAIN_KEYBOARD
+          });
+          if (sent?.message_id) {
+            await ctx.api.pinChatMessage(Number(uid), sent.message_id, { disable_notification: true }).catch(() => {});
+          }
+          okCount++;
+        } catch {
+          failCount++;
+        }
+      }
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        statusMsg.message_id,
+        `✅ Đã gửi & ghim hướng dẫn cho <b>${okCount}/${userIds.length}</b> user${failCount ? ` (${failCount} user đã chặn bot hoặc chưa start)` : ''}.`,
+        { parse_mode: 'HTML' }
+      );
+    } catch (err) {
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        statusMsg.message_id,
+        `❌ Lỗi: ${escapeHtml(err.message)}`,
+        { parse_mode: 'HTML' }
+      );
+    }
+  });
 
   for (const aliasKey of Object.keys(config.aliases || {})) {
     bot.command(aliasKey, ctx => replyAliasPrice(ctx, aliasKey, ctx.match?.trim() || ''));
@@ -684,6 +778,9 @@ export function createPriceBot(token, { serverless = false } = {}) {
     }
     if (cmd === 'bc') {
       return replyQuickReport(ctx, arg);
+    }
+    if (cmd === 'setname') {
+      return replySetName(ctx, arg);
     }
     if (cmd === 'chart') {
       return replyChart(ctx, arg || 'soso');

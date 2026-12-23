@@ -1264,6 +1264,13 @@
     }
 
     function copyQuickReport() {
+      const store = loadStore();
+      const charName = (store.characterName || '').trim();
+      if (!charName) {
+        openCharEdit();
+        showToast('Vui lòng nhập & LƯU Tên nhân vật trước khi báo cáo!', true);
+        return;
+      }
       const raw = document.getElementById('quickReportMeso').value.trim();
       const val = Math.round(Number(raw));
       if (raw === '' || !Number.isFinite(val) || val < 0) {
@@ -1628,6 +1635,12 @@
 
     function copyDaySummary() {
       const store = loadStore();
+      const charName = (store.characterName || '').trim();
+      if (!charName) {
+        openCharEdit();
+        showToast('Vui lòng nhập & LƯU Tên nhân vật trước khi báo cáo!', true);
+        return;
+      }
       const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
       const [, mm, dd] = selectedDate.split('-');
       const curLog = store.dailyLogs?.[selectedDate];
@@ -1644,7 +1657,6 @@
             ? balanceEntries[balanceEntries.length - 1].balance
             : dayMesoEntries.reduce((s, e) => s + e.amount, 0);
       }
-      const charName = (document.getElementById('characterNameInput')?.value || store.characterName || '').trim() || '—';
 
       const text = [
         `Ngày tháng : ${mm}/${dd}`,
