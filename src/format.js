@@ -93,16 +93,17 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     areaLine = `Lỗi: ${escapeHtml(mapResult.reason?.message || 'không tải được')}`;
   }
 
-  // 3. Clean blockquote list for items (no <pre> copy bar)
+  // 3. Clean blockquote list for items (compact so every row fits on 1 line)
   const rows = [];
   for (const res of itemResults) {
     const alias = res.alias || res.id;
     if (res.status === 'fulfilled') {
       const it = res.value;
-      const label = res.displayName || it.name;
+      const rawLabel = res.displayName || it.name;
+      const shortLabel = rawLabel.replace(/\s*\(60%\)/g, '').replace(/\bpremium\b/i, 'pre').trim();
       const trend = formatTrend(it.changePercent);
       rows.push(
-        `<b>${escapeHtml(alias)}</b> · ${escapeHtml(label)} — <b>${formatNumber(it.price)} oo</b>${trend ? `  <i>${trend}</i>` : ''}`
+        `<b>${escapeHtml(alias)}</b> · ${escapeHtml(shortLabel)} — <b>${formatNumber(it.price)} oo</b>${trend ? ` <i>${trend}</i>` : ''}`
       );
     } else {
       rows.push(`<b>${escapeHtml(alias)}</b> — Lỗi tải dữ liệu`);
