@@ -15,9 +15,9 @@ export function formatNumber(num) {
 
 export function formatTrend(pct) {
   if (pct === null || pct === undefined || Number.isNaN(pct)) return '';
+  if (Math.abs(pct) < 0.05) return `0.0%`;
   if (pct > 0) return `▲ ${pct.toFixed(1)}%`;
-  if (pct < 0) return `▼ ${Math.abs(pct).toFixed(1)}%`;
-  return `0.0%`;
+  return `▼ ${Math.abs(pct).toFixed(1)}%`;
 }
 
 export function formatPercent(pct) {
@@ -93,17 +93,19 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     areaLine = `Lỗi: ${escapeHtml(mapResult.reason?.message || 'không tải được')}`;
   }
 
-  // 3. Monospace aligned items table
+  // 3. Clean blockquote list for items (no <pre> copy bar)
   const rows = [];
   for (const res of itemResults) {
-    const alias = (res.alias || res.id).padEnd(7, ' ');
+    const alias = res.alias || res.id;
     if (res.status === 'fulfilled') {
       const it = res.value;
-      const priceStr = padLeft(formatNumber(it.price), 10);
-      const trendStr = padLeft(formatTrend(it.changePercent), 8);
-      rows.push(`${alias} ${priceStr} oo  ${trendStr}`);
+      const label = res.displayName || it.name;
+      const trend = formatTrend(it.changePercent);
+      rows.push(
+        `<b>${escapeHtml(alias)}</b> · ${escapeHtml(label)} — <b>${formatNumber(it.price)} oo</b>${trend ? `  <i>${trend}</i>` : ''}`
+      );
     } else {
-      rows.push(`${alias} Lỗi tải dữ liệu`);
+      rows.push(`<b>${escapeHtml(alias)}</b> — Lỗi tải dữ liệu`);
     }
   }
 
@@ -117,7 +119,7 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     `<blockquote>${areaLine}</blockquote>`,
     '',
     `<b>DANH MỤC</b>`,
-    `<pre>${escapeHtml(rows.join('\n'))}</pre>`
+    `<blockquote>${rows.join('\n')}</blockquote>`
   ].join('\n');
 }
 
