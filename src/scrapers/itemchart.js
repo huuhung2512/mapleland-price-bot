@@ -18,7 +18,7 @@ function parseRscNumber(raw) {
 }
 
 /**
- * Fetch realtime price and metadata for a single item from itemchart.net.
+ * Fetch realtime price, % change, and chart metadata for a single item from itemchart.net.
  */
 export async function fetchItemChartPrice(itemId) {
   const id = parseItemId(itemId);
@@ -35,47 +35,63 @@ export async function fetchItemChartPrice(itemId) {
   const rawTitle = titleMatch ? titleMatch[1] : `Item ${id}`;
   const name = rawTitle.split(' · ')[0].trim();
 
-  // Extract the main item price block from Next.js RSC payload
-  const priceMatch = unescaped.match(
-    /"categoryKey":"[^"]*","price":"([^"]+)","previous":\{"unitPrice":"([^"]+)","soldAt":"\$D([^"]+)"\},"change":(-?\d+(?:\.\d+)?)/
-  );
+  // Extract main price (prefer the item summary block near categoryKey/previous, fallback to first $n price)
+  let price = null;
+  const blockMatch = unescaped.match(/"price":"(\$n\d+|\d+)"[^}]{0,260}"previous":\{"unitPrice":"(\$n\d+|\d+)"/);
+  const simplePriceMatch = unescaped.match(/"price":"(\$n\d+|\d+)"/);
 
-  if (!priceMatch) {
-    // Fallback if previous/change fields are absent for low-volume items
-    const simplePrice = unescaped.match(/"price":"(\$n\d+|\d+)"/);
-    if (!simplePrice) {
-      throw new Error(`Could not parse price for item ${id}`);
-    }
-    return {
-      id,
-      name,
-      url,
-      price: parseRscNumber(simplePrice[1]),
-      previousPrice: null,
-      changePercent: null,
-      low: null,
-      high: null,
-      count: null,
-      collectedAt: null
-    };
+  if (blockMatch) {
+    price = parseRscNumber(blockMatch[1]);
+  } else if (simplePriceMatch) {
+    price = parseRscNumber(simplePriceMatch[1]);
   }
 
-  const lowMatch = unescaped.match(/"low":"([^"]+)"/);
-  const highMatch = unescaped.match(/"high":"([^"]+)"/);
-  const countMatch = unescaped.match(/"count":"([^"]+)"/);
+  if (price === null) {
+    throw new Error(`Could not parse price for item ${id}`);
+  }
+
+  const prevMatch = unescaped.match(/"previous":\{"unitPrice":"(\$n\d+|\d+)"/);
+  const previousPrice = prevMatch ? parseRscNumber(prevMatch[1]) : null;
+
+  let changePercent = null;
+  const changeMatch = unescaped.match(/"change":(-?\d+(?:\.\d+)?)/);
+  if (changeMatch) {
+    const c = Number(changeMatch[1]);
+    if (Number.isFinite(c)) changePercent = c;
+  } else if (previousPrice && previousPrice > 0) {
+    changePercent = ((price - previousPrice) / previousPrice) * 100;
+  }
+
+  const lowMatch = unescaped.match(/"low":"(\$n\d+|\d+)"/);
+  const highMatch = unescaped.match(/"high":"(\$n\d+|\d+)"/);
+  const countMatch = unescaped.match(/"count":"(\$n\d+|\d+)"/);
   const collectedMatch = unescaped.match(/"collectedAt":"\$D([^"]+)"/);
+
+  // Extract chart points if present in RSC payload (e.g. {"time":179...,"price":...} or {"t":...,"p":...})
+  const history = [];
+  const ptRegex = /"time":(\d{12,14})[^}]{0,80}"(?:price|unitPrice|value)":"?\$?n?(\d+)"?/g;
+  let pt;
+  while ((pt = ptRegex.exec(unescaped)) !== null) {
+    const ts = Number(pt[1]);
+    const val = Number(pt[2]);
+    if (ts > 1_600_000_000_000 && val > 0) {
+      history.push({ time: new Date(ts).toISOString(), value: val });
+    }
+  }
+  history.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 
   return {
     id,
     name,
     url,
-    price: parseRscNumber(priceMatch[1]),
-    previousPrice: parseRscNumber(priceMatch[2]),
-    changePercent: Number(priceMatch[4]),
+    price,
+    previousPrice,
+    changePercent,
     low: lowMatch ? parseRscNumber(lowMatch[1]) : null,
     high: highMatch ? parseRscNumber(highMatch[1]) : null,
     count: countMatch ? parseRscNumber(countMatch[1]) : null,
-    collectedAt: collectedMatch ? collectedMatch[1] : null
+    collectedAt: collectedMatch ? collectedMatch[1] : null,
+    history
   };
 }
 

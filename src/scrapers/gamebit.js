@@ -40,27 +40,87 @@ export async function getKrwToVndRate() {
 }
 
 /**
- * Fetch MapleLand meso price from gamebit.co.kr (unit: 1억메소 / 100M meso in KRW)
- * and convert 1,000,000 meso to KRW and VND.
+ * Fetch MapleLand meso average price (per 1,000,000 meso in KRW), % change,
+ * and 7-day trend points from barotem.com (category 2382r1016) and convert to VND.
  */
 export async function fetchGamebitMesoPrice() {
-  const url = 'https://gamebit.co.kr/mapleland';
-  const [res, krwToVnd] = await Promise.all([fetchWithTimeout(url), getKrwToVndRate()]);
-  const html = await res.text();
+  const url = 'https://www.barotem.com/product/quote/2382r1016';
+  const [res, krwToVnd] = await Promise.all([
+    fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Requested-With': 'XMLHttpRequest',
+        Referer: 'https://www.barotem.com/product/lists/2382r1016'
+      },
+      body: 'page=1'
+    }),
+    getKrwToVndRate()
+  ]);
 
-  // Match the mapleland row attributes: data-slug="mapleland" ... data-price="177579" ... data-rate="-0.8"
-  const rowMatch = html.match(
-    /data-slug="mapleland"[^>]*data-price="(\d+(?:\.\d+)?)"[^>]*data-raw-price="(\d+(?:\.\d+)?)"[^>]*data-rate="(-?\d+(?:\.\d+)?)"/
-  );
-
-  if (!rowMatch) {
-    throw new Error('Không tìm thấy giá MapleLand trên gamebit.co.kr');
+  const json = await res.json();
+  const view = json?.view || '';
+  if (json?.code !== 200 || !view) {
+    throw new Error('Không lấy được dữ liệu giá từ barotem.com');
   }
 
-  // Unit on gamebit for MapleLand is "1억메소/W" (100,000,000 meso per KRW)
-  const pricePer100MKrw = Number(rowMatch[1]);
-  const changeRate = Number(rowMatch[3]);
-  const pricePer1MKrw = pricePer100MKrw / 100;
+  // Parse price per 1M meso in KRW (prefer data-pay for precision, fallback to <strong>1,816</strong>)
+  let pricePer1MKrw = null;
+  const payMatch = view.match(/data-pay="([\d.]+)"/);
+  if (payMatch) {
+    const perMeso = Number(payMatch[1]);
+    if (Number.isFinite(perMeso) && perMeso > 0) {
+      pricePer1MKrw = Math.round(perMeso * 1_000_000 * 100) / 100;
+    }
+  }
+  if (!pricePer1MKrw) {
+    const strongMatch = view.match(/product_quote_price[\s\S]*?<div>\s*<strong>([\d,]+)<\/strong>/);
+    if (strongMatch) {
+      pricePer1MKrw = Number(strongMatch[1].replace(/,/g, ''));
+    }
+  }
+  if (!pricePer1MKrw || !Number.isFinite(pricePer1MKrw)) {
+    throw new Error('Không phân tích được giá 1M oo từ barotem.com');
+  }
+
+  // Parse % change rate and direction (up / down)
+  let changeRate = 0;
+  const rateMatch = view.match(/product_quote_price[\s\S]*?product_quote_rate\s+(up|down)[^>]*>[\s\S]*?([\d.]+)%/);
+  if (rateMatch) {
+    const val = Number(rateMatch[2]);
+    if (Number.isFinite(val)) {
+      changeRate = rateMatch[1] === 'down' ? -val : val;
+    }
+  }
+
+  // Parse 7-day trend points (28 slots, ~6h each)
+  let history = [];
+  const pointsMatch = view.match(/data-points="(\[\[[\s\S]*?\]\])"/);
+  if (pointsMatch) {
+    try {
+      const rawPoints = JSON.parse(pointsMatch[1]);
+      if (Array.isArray(rawPoints)) {
+        const total = rawPoints.length;
+        const nowMs = Date.now();
+        history = rawPoints
+          .filter(p => Array.isArray(p) && typeof p[1] === 'number' && p[1] > 0)
+          .map((p, idx) => {
+            // Each slot is roughly 6 hours across 7 days
+            const ts = new Date(nowMs - (total - 1 - idx) * 6 * 3600 * 1000).toISOString();
+            const krw = Math.round(p[1] * 100) / 100;
+            return {
+              time: ts,
+              value: Math.round(krw * krwToVnd),
+              krw
+            };
+          });
+      }
+    } catch {
+      history = [];
+    }
+  }
+
+  const pricePer100MKrw = Math.round(pricePer1MKrw * 100);
   const pricePer1MVnd = pricePer1MKrw * krwToVnd;
 
   return {
@@ -68,6 +128,7 @@ export async function fetchGamebitMesoPrice() {
     pricePer1MKrw,
     pricePer1MVnd,
     krwToVnd,
-    changeRate
+    changeRate,
+    history
   };
 }

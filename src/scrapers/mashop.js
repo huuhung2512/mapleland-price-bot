@@ -41,6 +41,7 @@ export async function fetchMashopMapPrice(mapName = '시간의 신전: 추억의
   let avg24hPrice = null;
   let sampleHours = 0;
   let resolvedMapName = mapName;
+  let history = [];
 
   if (statRes.status === 'fulfilled') {
     const rows = await statRes.value.json();
@@ -60,6 +61,11 @@ export async function fetchMashopMapPrice(mapName = '시간의 신전: 추억의
         validPrices.length > 0
           ? Math.round(validPrices.reduce((sum, r) => sum + r.price, 0) / validPrices.length)
           : latest.price;
+      history = validPrices.map(r => ({
+        time: r.dateTime,
+        value: r.price,
+        count: r.tradeCount
+      }));
     }
   }
 
@@ -74,6 +80,7 @@ export async function fetchMashopMapPrice(mapName = '시간의 신전: 추억의
     latestTime: latestHourlyTime,
     latestTradeCount,
     avg24hPrice,
-    sampleHours
+    sampleHours,
+    history
   };
 }

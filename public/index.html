@@ -400,7 +400,7 @@
 
     .form-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -410,15 +410,56 @@
       color: var(--muted);
       border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 8px;
-      font-size: 11.5px;
+      padding: 8px 4px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 4px;
     }
+
+    /* Coin-style interactive chart */
+    .chart-drawer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .chart-stats {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .chart-box {
+      position: relative;
+      background: #04090c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 6px 4px;
+      overflow: hidden;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 110px;
+      display: block;
+      touch-action: pan-y;
+    }
+    .chart-hover {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--cyan);
+      min-height: 15px;
+      margin-top: 4px;
+      text-align: right;
+    }
+    .clickable-card { cursor: pointer; transition: border-color 0.15s; }
+    .clickable-card:active { border-color: var(--border-hi); }
     .subtab-btn.active {
       background: var(--cyan-dim);
       color: var(--cyan);
@@ -652,11 +693,15 @@
       <div class="form-tabs">
         <button class="subtab-btn active" id="modeMesoBtn" onclick="setEntryMode('meso')">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M9.5 10.5h5"/></svg>
-          NHẬP OO (KPI)
+          OO (KPI)
         </button>
         <button class="subtab-btn" id="modeItemBtn" onclick="setEntryMode('item')">
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-          NHẬP ĐỒ
+          ĐỒ
+        </button>
+        <button class="subtab-btn" id="modeReportBtn" onclick="setEntryMode('report')">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          BÁO CÁO
         </button>
       </div>
 
@@ -686,6 +731,15 @@
           <input type="number" id="itemQty" style="flex:1;width:0;" placeholder="SL" min="1" value="1" />
         </div>
         <button class="primary-btn" onclick="submitItemEntry()">[ + ] LƯU MÓN ĐỒ</button>
+      </div>
+
+      <div id="formReport" style="display:none;">
+        <div style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:4px;">NHẬP SỐ TIỀN BÁO CÁO (MESO)</div>
+        <div class="form-row">
+          <input type="number" id="quickReportMeso" class="full-w" placeholder="VD: 25000000" min="0" oninput="updateQuickReportPreview()" />
+        </div>
+        <pre id="quickReportPreview" style="font-family:var(--mono);font-size:11.5px;color:var(--cyan);background:#04090c;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;white-space:pre-wrap;line-height:1.55;"></pre>
+        <button class="primary-btn" onclick="copyQuickReport()">[ COPY BÁO CÁO ]</button>
       </div>
     </div>
 
@@ -1182,8 +1236,45 @@
       entryMode = mode;
       document.getElementById('modeMesoBtn').classList.toggle('active', mode === 'meso');
       document.getElementById('modeItemBtn').classList.toggle('active', mode === 'item');
+      document.getElementById('modeReportBtn').classList.toggle('active', mode === 'report');
       document.getElementById('formMeso').style.display = mode === 'meso' ? 'block' : 'none';
       document.getElementById('formItem').style.display = mode === 'item' ? 'block' : 'none';
+      document.getElementById('formReport').style.display = mode === 'report' ? 'block' : 'none';
+      if (mode === 'report') updateQuickReportPreview();
+    }
+
+    function buildReportText(mesoNumber) {
+      const store = loadStore();
+      const selectedDate = document.getElementById('selectedDate').value || getVnDateStr();
+      const [, mm, dd] = selectedDate.split('-');
+      const charName = (document.getElementById('characterNameInput')?.value || store.characterName || '').trim() || '—';
+      return [
+        `Ngày tháng : ${mm}/${dd}`,
+        `Nhân vật đã chơi : ${charName}`,
+        `MESO : ${fmtNum(mesoNumber)}`
+      ].join('\n');
+    }
+
+    function updateQuickReportPreview() {
+      const el = document.getElementById('quickReportPreview');
+      if (!el) return;
+      const raw = document.getElementById('quickReportMeso')?.value?.trim() || '';
+      const val = raw !== '' && Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : 0;
+      el.textContent = buildReportText(val);
+    }
+
+    function copyQuickReport() {
+      const raw = document.getElementById('quickReportMeso').value.trim();
+      const val = Math.round(Number(raw));
+      if (raw === '' || !Number.isFinite(val) || val < 0) {
+        showToast('Nhập số tiền MESO cần báo cáo', true);
+        return;
+      }
+      const text = buildReportText(val);
+      navigator.clipboard?.writeText(text).then(
+        () => showToast('Đã copy form báo cáo!'),
+        () => showToast('Không copy tự động được, hãy giữ để copy', true)
+      );
     }
 
     function setToday() {
@@ -1567,6 +1658,88 @@
       );
     }
 
+    let openChartKey = null;
+    const chartDataMap = {};
+
+    function toggleChart(key) {
+      openChartKey = openChartKey === key ? null : key;
+      if (latestMarketData) renderPrices(latestMarketData);
+    }
+
+    function handleChartHover(key, evt, svgEl) {
+      const info = chartDataMap[key];
+      if (!info || !info.points.length) return;
+      const rect = svgEl.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const idx = Math.round(ratio * (info.points.length - 1));
+      const pt = info.points[idx];
+      const hoverEl = document.getElementById(`chartHover_${key}`);
+      if (hoverEl && pt) {
+        hoverEl.textContent = `${fmtVnTime(pt.time)} · ${fmtNum(pt.value)} ${info.unit}`;
+      }
+    }
+
+    function renderCoinChartHtml(key, points, unit, labelHint = '') {
+      if (!Array.isArray(points) || points.length < 2) {
+        return `<div class="chart-drawer"><div style="font-family:var(--mono);font-size:11px;color:var(--muted);">[ đang tích lũy thêm mốc dữ liệu để vẽ chart... ]</div></div>`;
+      }
+      chartDataMap[key] = { points, unit };
+      const vals = points.map(p => p.value);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const firstV = vals[0];
+      const lastV = vals[vals.length - 1];
+      const isUp = lastV >= firstV;
+      const stroke = isUp ? '#00ff9c' : '#ff4d6d';
+      const gradId = `cg_${key.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+
+      const W = 320;
+      const H = 100;
+      const padX = 4;
+      const padY = 10;
+      const range = maxV - minV || 1;
+      const coords = points.map((p, i) => {
+        const x = padX + (i / (points.length - 1)) * (W - padX * 2);
+        const y = padY + (1 - (p.value - minV) / range) * (H - padY * 2);
+        return [x.toFixed(1), y.toFixed(1)];
+      });
+      const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0]},${c[1]}`).join(' ');
+      const areaPath = `${linePath} L${coords[coords.length - 1][0]},${H} L${coords[0][0]},${H} Z`;
+      const lastC = coords[coords.length - 1];
+      const diffPct = firstV > 0 ? (((lastV - firstV) / firstV) * 100).toFixed(2) : '0.00';
+
+      return `
+        <div class="chart-drawer" onclick="event.stopPropagation()">
+          <div class="chart-stats">
+            <span>H: <b style="color:var(--neon);">${fmtNum(maxV)}</b></span>
+            <span>L: <b style="color:var(--red);">${fmtNum(minV)}</b></span>
+            <span>${esc(labelHint)} <b style="color:${stroke};">${Number(diffPct) >= 0 ? '+' : ''}${diffPct}%</b></span>
+          </div>
+          <div class="chart-box">
+            <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"
+                 onmousemove="handleChartHover('${esc(key)}', event, this)"
+                 ontouchmove="handleChartHover('${esc(key)}', event, this)"
+                 onclick="handleChartHover('${esc(key)}', event, this)">
+              <defs>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="${stroke}" stop-opacity="0.32" />
+                  <stop offset="100%" stop-color="${stroke}" stop-opacity="0.01" />
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="${(H * 0.25).toFixed(0)}" x2="${W}" y2="${(H * 0.25).toFixed(0)}" stroke="#14323d" stroke-dasharray="3,3" stroke-width="0.8"/>
+              <line x1="0" y1="${(H * 0.5).toFixed(0)}" x2="${W}" y2="${(H * 0.5).toFixed(0)}" stroke="#14323d" stroke-dasharray="3,3" stroke-width="0.8"/>
+              <line x1="0" y1="${(H * 0.75).toFixed(0)}" x2="${W}" y2="${(H * 0.75).toFixed(0)}" stroke="#14323d" stroke-dasharray="3,3" stroke-width="0.8"/>
+              <path d="${areaPath}" fill="url(#${gradId})" />
+              <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              <circle cx="${lastC[0]}" cy="${lastC[1]}" r="3.5" fill="${stroke}" />
+            </svg>
+            <div class="chart-hover" id="chartHover_${esc(key)}">Chạm vào biểu đồ để xem từng mốc</div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderPrices(data) {
       const updated = new Date(data.updatedAt).toLocaleTimeString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh',
@@ -1579,9 +1752,11 @@
       let fxHtml = '';
       if (data.fx?.ok) {
         const pct = fmtPct(data.fx.changeRate);
+        const fxChart =
+          openChartKey === 'fx' ? renderCoinChartHtml('fx', data.fx.history, 'VNĐ', '7D') : '';
         fxHtml = `
-          <div class="section-title"><span class="section-label">${SVG_ICONS.fx} QUY ĐỔI TỶ GIÁ (SOSO)</span></div>
-          <div class="card fx-card">
+          <div class="section-title"><span class="section-label">${SVG_ICONS.fx} QUY ĐỔI TỶ GIÁ (SOSO)</span><span style="font-size:10px;color:var(--cyan);">TAP CHART</span></div>
+          <div class="card fx-card clickable-card" onclick="toggleChart('fx')">
             <div class="fx-main">
               <div>
                 <div style="font-family:var(--mono);font-size:11px;color:var(--muted);">1,000,000 oo</div>
@@ -1593,6 +1768,7 @@
               <span>100M oo: <b>${fmtNum(data.fx.pricePer100MKrw)} KRW</b></span>
               <span>1 KRW ≈ ${data.fx.krwToVnd.toFixed(2)} VNĐ</span>
             </div>
+            ${fxChart}
           </div>
         `;
       } else {
@@ -1606,20 +1782,25 @@
           ? `${fmtNum(a.lastTrade.price)} oo (${a.lastTrade.tradeType === 'BUY' ? 'Mua' : 'Bán'} · ${fmtVnTime(a.lastTrade.time)})`
           : `${fmtNum(a.latestPrice)} oo`;
         const avgText = a.avg24hPrice ? `TB ${a.sampleHours}h: ${fmtNum(a.avg24hPrice)} oo` : '';
+        const areaChart =
+          openChartKey === 'area' ? renderCoinChartHtml('area', a.history, 'oo', `${a.sampleHours}H`) : '';
         areaHtml = `
-          <div class="section-title"><span class="section-label">${SVG_ICONS.pin} CHỈ SỐ KHU VỰC</span></div>
-          <div class="card area-row">
-            <div class="icon-box">${SVG_ICONS.cholon}</div>
-            <div class="area-info">
-              <div class="area-top">
-                <span class="area-name">${esc(a.name)}</span>
-                <span class="area-price">${a.lastTrade ? fmtNum(a.lastTrade.price) : fmtNum(a.latestPrice)} oo</span>
-              </div>
-              <div class="area-meta">
-                <span>Vừa GD: ${esc(tradeText)}</span>
-                ${avgText ? `<span>· ${esc(avgText)}</span>` : ''}
+          <div class="section-title"><span class="section-label">${SVG_ICONS.pin} CHỈ SỐ KHU VỰC</span><span style="font-size:10px;color:var(--cyan);">TAP CHART</span></div>
+          <div class="card clickable-card" onclick="toggleChart('area')">
+            <div class="area-row">
+              <div class="icon-box">${SVG_ICONS.cholon}</div>
+              <div class="area-info">
+                <div class="area-top">
+                  <span class="area-name">${esc(a.name)}</span>
+                  <span class="area-price">${a.lastTrade ? fmtNum(a.lastTrade.price) : fmtNum(a.latestPrice)} oo</span>
+                </div>
+                <div class="area-meta">
+                  <span>Vừa GD: ${esc(tradeText)}</span>
+                  ${avgText ? `<span>· ${esc(avgText)}</span>` : ''}
+                </div>
               </div>
             </div>
+            ${areaChart}
           </div>
         `;
       } else {
@@ -1630,19 +1811,25 @@
         .map(it => {
           const svg = SVG_ICONS[it.alias] || SVG_ICONS.box;
           const iconHtml = `<div class="icon-box">${svg}</div>`;
+          const cKey = `item_${it.id}`;
           if (it.ok) {
             const pct = fmtPct(it.changePercent);
+            const itemChart =
+              openChartKey === cKey ? renderCoinChartHtml(cKey, it.history, 'oo', 'TREND') : '';
             return `
-              <div class="card item-row">
-                ${iconHtml}
-                <div class="item-mid">
-                  <div class="item-name">${esc(it.label)}</div>
-                  ${it.alias ? `<span class="alias-pill">${esc(it.alias)}</span>` : ''}
+              <div class="card clickable-card" style="padding:12px 14px;" onclick="toggleChart('${cKey}')">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  ${iconHtml}
+                  <div class="item-mid">
+                    <div class="item-name">${esc(it.label)}</div>
+                    ${it.alias ? `<span class="alias-pill">${esc(it.alias)}</span>` : ''}
+                  </div>
+                  <div class="item-right">
+                    <div class="item-price">${fmtNum(it.price)} oo</div>
+                    <span class="badge ${pct.cls}">${pct.text}</span>
+                  </div>
                 </div>
-                <div class="item-right">
-                  <div class="item-price">${fmtNum(it.price)} oo</div>
-                  <span class="badge ${pct.cls}">${pct.text}</span>
-                </div>
+                ${itemChart}
               </div>
             `;
           }
@@ -1661,7 +1848,7 @@
       document.getElementById('content').innerHTML = `
         ${fxHtml}
         ${areaHtml}
-        <div class="section-title"><span class="section-label">${SVG_ICONS.box} DANH MỤC THEO DÕI</span></div>
+        <div class="section-title"><span class="section-label">${SVG_ICONS.box} DANH MỤC THEO DÕI</span><span style="font-size:10px;color:var(--cyan);">TAP ITEM -> CHART</span></div>
         <div class="item-list">${itemCards}</div>
       `;
     }

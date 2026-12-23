@@ -5,6 +5,9 @@ import { fetchMashopMapPrice } from '../src/scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from '../src/scrapers/gamebit.js';
 
 const CACHE_TTL_MS = 15_000;
+const HIST_MIN_INTERVAL_MS = 5 * 60 * 1000; // Record Redis snapshot at most every 5 min
+const MAX_HIST_POINTS = 48;
+
 let cachedPayload = null;
 let cachedAt = 0;
 
@@ -48,7 +51,11 @@ export default async function handler(req, res) {
         icon,
         ok: true,
         price: data.price,
-        changePercent: data.changePercent
+        previousPrice: data.previousPrice,
+        changePercent: data.changePercent,
+        low: data.low,
+        high: data.high,
+        history: Array.isArray(data.history) ? data.history : []
       };
     } catch (err) {
       return {
@@ -57,15 +64,17 @@ export default async function handler(req, res) {
         label,
         icon,
         ok: false,
-        error: err.message
+        error: err.message,
+        history: []
       };
     }
   });
 
-  const [items, [mapRes, mesoRes], settingsRaw] = await Promise.all([
+  const [items, [mapRes, mesoRes], settingsRaw, histRaw] = await Promise.all([
     Promise.all(itemPromises),
     Promise.allSettled([fetchMashopMapPrice(config.mapName), fetchGamebitMesoPrice()]),
-    redisCmd('GET', 'mpl:settings').catch(() => null)
+    redisCmd('GET', 'mpl:settings').catch(() => null),
+    redisCmd('GET', 'mpl:item_hist').catch(() => null)
   ]);
 
   let customRate1MVnd = null;
@@ -78,8 +87,48 @@ export default async function handler(req, res) {
     } catch {}
   }
 
+  // Merge rolling Redis price snapshots for items so charts always accumulate history
+  let storedHist = {};
+  if (histRaw) {
+    try {
+      storedHist = JSON.parse(histRaw) || {};
+    } catch {}
+  }
+  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  let histDirty = false;
+
+  for (const it of items) {
+    if (!it.ok || typeof it.price !== 'number') continue;
+    const arr = Array.isArray(storedHist[it.id]) ? storedHist[it.id] : [];
+    const lastPt = arr[arr.length - 1];
+    const lastMs = lastPt ? Date.parse(lastPt.time) : 0;
+    if (!lastPt || nowMs - lastMs >= HIST_MIN_INTERVAL_MS || lastPt.value !== it.price) {
+      arr.push({ time: nowIso, value: it.price });
+      if (arr.length > MAX_HIST_POINTS) arr.splice(0, arr.length - MAX_HIST_POINTS);
+      storedHist[it.id] = arr;
+      histDirty = true;
+    }
+
+    // Prefer scraped chart history if it has >= 3 points, otherwise use Redis rolling history (+ previousPrice anchor)
+    if (it.history.length < 3) {
+      const merged = [...arr];
+      if (merged.length < 2 && typeof it.previousPrice === 'number' && it.previousPrice > 0) {
+        merged.unshift({
+          time: new Date(nowMs - 24 * 3600 * 1000).toISOString(),
+          value: it.previousPrice
+        });
+      }
+      it.history = merged;
+    }
+  }
+
+  if (histDirty) {
+    redisCmd('SET', 'mpl:item_hist', JSON.stringify(storedHist)).catch(() => {});
+  }
+
   const payload = {
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso,
     customRate1MVnd,
     items,
     area:
@@ -92,13 +141,15 @@ export default async function handler(req, res) {
             latestPrice: mapRes.value.latestPrice,
             latestTradeCount: mapRes.value.latestTradeCount,
             avg24hPrice: mapRes.value.avg24hPrice,
-            sampleHours: mapRes.value.sampleHours
+            sampleHours: mapRes.value.sampleHours,
+            history: mapRes.value.history || []
           }
         : {
             ok: false,
             name: config.mapDisplayName || config.mapName,
             icon: '/icons/6_cholon_8200001.png',
-            error: mapRes.reason?.message || 'Lỗi tải dữ liệu'
+            error: mapRes.reason?.message || 'Lỗi tải dữ liệu',
+            history: []
           },
     fx:
       mesoRes.status === 'fulfilled'
@@ -108,16 +159,18 @@ export default async function handler(req, res) {
             pricePer1MKrw: mesoRes.value.pricePer1MKrw,
             pricePer1MVnd: Math.round(mesoRes.value.pricePer1MVnd),
             krwToVnd: mesoRes.value.krwToVnd,
-            changeRate: mesoRes.value.changeRate
+            changeRate: mesoRes.value.changeRate,
+            history: mesoRes.value.history || []
           }
         : {
             ok: false,
-            error: mesoRes.reason?.message || 'Lỗi tải dữ liệu'
+            error: mesoRes.reason?.message || 'Lỗi tải dữ liệu',
+            history: []
           }
   };
 
   cachedPayload = payload;
-  cachedAt = Date.now();
+  cachedAt = nowMs;
 
   res.statusCode = 200;
   res.end(JSON.stringify(payload));
