@@ -52,6 +52,14 @@ function padLeft(str, len) {
   return s.length >= len ? s : ' '.repeat(len - s.length) + s;
 }
 
+function formatShortVnd(vnd) {
+  if (!Number.isFinite(vnd) || vnd <= 0) return '0đ';
+  if (vnd >= 1_000_000) return `${(vnd / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}tr`;
+  if (vnd >= 10_000) return `${Math.round(vnd / 1_000)}k`;
+  if (vnd >= 1_000) return `${(vnd / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${Math.round(vnd)}đ`;
+}
+
 /**
  * Minimalist, aligned full realtime price report for Telegram chat.
  */
@@ -62,6 +70,9 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     minute: '2-digit'
   });
 
+  const marketRate1M = mesoResult.status === 'fulfilled' ? Math.round(mesoResult.value.pricePer1MVnd) : 0;
+  const effectiveRate1M = customRate1MVnd && customRate1MVnd > 0 ? customRate1MVnd : marketRate1M;
+
   // 1. SOSO (FX)
   const fxLines = [];
   if (mesoResult.status === 'fulfilled') {
@@ -69,11 +80,11 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     const trend = formatTrend(g.changeRate);
     fxLines.push(`Thị trường  <b>${formatNumber(Math.round(g.pricePer1MVnd))}đ</b>${trend ? `  ${trend}` : ''}`);
     if (customRate1MVnd && customRate1MVnd > 0) {
-      fxLines.push(`Cố định     <b>${formatNumber(customRate1MVnd)}đ</b>`);
+      fxLines.push(`Áp dụng     <b>${formatNumber(customRate1MVnd)}đ</b>  <i>(mức quy đổi VNĐ)</i>`);
     }
     fxLines.push(`<i>100M: ${formatNumber(g.pricePer100MKrw)} KRW · 1 KRW ≈ ${g.krwToVnd.toFixed(2)}đ</i>`);
   } else if (customRate1MVnd && customRate1MVnd > 0) {
-    fxLines.push(`Cố định     <b>${formatNumber(customRate1MVnd)}đ</b>`);
+    fxLines.push(`Áp dụng     <b>${formatNumber(customRate1MVnd)}đ</b>  <i>(mức quy đổi VNĐ)</i>`);
   } else {
     fxLines.push(`Lỗi: ${escapeHtml(mesoResult.reason?.message || 'không tải được')}`);
   }
@@ -93,22 +104,26 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     areaLine = `Lỗi: ${escapeHtml(mapResult.reason?.message || 'không tải được')}`;
   }
 
-  // 3. Clean blockquote list for items (compact so every row fits on 1 line)
+  // 3. Clean 1-line blockquote list (Style 2: alias — full oo (compact VNĐ) trend)
   const rows = [];
   for (const res of itemResults) {
     const alias = res.alias || res.id;
     if (res.status === 'fulfilled') {
       const it = res.value;
-      const rawLabel = res.displayName || it.name;
-      const shortLabel = rawLabel.replace(/\s*\(60%\)/g, '').replace(/\bpremium\b/i, 'pre').trim();
       const trend = formatTrend(it.changePercent);
+      const vndTag =
+        effectiveRate1M > 0
+          ? ` (${formatShortVnd((it.price / 1_000_000) * effectiveRate1M)})`
+          : '';
       rows.push(
-        `<b>${escapeHtml(alias)}</b> · ${escapeHtml(shortLabel)} — <b>${formatNumber(it.price)} oo</b>${trend ? ` <i>${trend}</i>` : ''}`
+        `<b>${escapeHtml(alias)}</b> — <b>${formatNumber(it.price)} oo</b>${vndTag}${trend ? ` <i>${trend}</i>` : ''}`
       );
     } else {
       rows.push(`<b>${escapeHtml(alias)}</b> — Lỗi tải dữ liệu`);
     }
   }
+
+  const rateHeaderNote = effectiveRate1M > 0 ? `  ·  <i>quy đổi ${formatNumber(effectiveRate1M)}đ/1M</i>` : '';
 
   return [
     `<b>BÁO GIÁ</b>  ·  <i>${escapeHtml(nowStr)}</i>`,
@@ -119,7 +134,7 @@ export function formatFullReport({ itemResults, mapResult, mesoResult, mapName, 
     `<b>${escapeHtml(shownMap.toUpperCase())}</b>`,
     `<blockquote>${areaLine}</blockquote>`,
     '',
-    `<b>DANH MỤC</b>`,
+    `<b>DANH MỤC</b>${rateHeaderNote}`,
     `<blockquote>${rows.join('\n')}</blockquote>`
   ].join('\n');
 }
@@ -131,7 +146,7 @@ export function formatMesoCard(g, customRate1MVnd = null, amountMillions = null)
     `Thị trường   <b>${formatNumber(Math.round(g.pricePer1MVnd))}đ</b> / 1M${trend ? `  ${trend}` : ''}`
   ];
   if (customRate1MVnd && customRate1MVnd > 0) {
-    lines.push(`Cố định      <b>${formatNumber(customRate1MVnd)}đ</b> / 1M`);
+    lines.push(`Áp dụng      <b>${formatNumber(customRate1MVnd)}đ</b> / 1M  <i>(mức quy đổi VNĐ)</i>`);
   }
   lines.push(`<i>100M: ${formatNumber(g.pricePer100MKrw)} KRW · 1 KRW ≈ ${g.krwToVnd.toFixed(2)}đ</i>`);
 
@@ -139,7 +154,7 @@ export function formatMesoCard(g, customRate1MVnd = null, amountMillions = null)
     const totalOo = Math.round(amountMillions * 1_000_000);
     const totalVnd = Math.round(amountMillions * effectiveRate);
     lines.push(`—`);
-    lines.push(`<b>${formatNumber(totalOo)} oo</b>  ≈  <b>${formatNumber(totalVnd)}đ</b>`);
+    lines.push(`<b>${formatNumber(totalOo)} oo</b>  ≈  <b>${formatNumber(totalVnd)}đ</b>  <i>(theo ${formatNumber(effectiveRate)}đ/1M)</i>`);
   }
 
   return [`<b>TỶ GIÁ SOSO</b>`, `<blockquote>${lines.join('\n')}</blockquote>`].join('\n');
@@ -172,10 +187,14 @@ export function formatAliasCard(aliasKey, label, results, itemIds, itemLabels, q
       if (qty > 1) {
         const totalOo = Math.round(it.price * qty);
         const vndStr =
-          ratePer1MVnd > 0 ? `  ≈  <b>${formatNumber(Math.round((totalOo / 1_000_000) * ratePer1MVnd))}đ</b>` : '';
+          ratePer1MVnd > 0
+            ? `  ≈  <b>${formatNumber(Math.round((totalOo / 1_000_000) * ratePer1MVnd))}đ</b>  <i>(theo ${formatNumber(ratePer1MVnd)}đ/1M)</i>`
+            : '';
         inner.push(`x${formatNumber(qty)}    <b>${formatNumber(totalOo)} oo</b>${vndStr}`);
       } else if (ratePer1MVnd > 0) {
-        inner.push(`VNĐ    <code>≈ ${formatNumber(Math.round((it.price / 1_000_000) * ratePer1MVnd))}đ</code>`);
+        inner.push(
+          `VNĐ    <b>≈ ${formatNumber(Math.round((it.price / 1_000_000) * ratePer1MVnd))}đ</b>  <i>(theo ${formatNumber(ratePer1MVnd)}đ/1M)</i>`
+        );
       }
     } else {
       inner.push(`Mã <code>${escapeHtml(id)}</code>: Lỗi ${escapeHtml(res.reason?.message || 'tải dữ liệu')}`);
