@@ -1,6 +1,7 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import { loadConfig, saveConfig } from './config.js';
 import { redisCmd } from './redis.js';
+import { buildCoinChartUrl } from './chart.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
 import { fetchGamebitMesoPrice } from './scrapers/gamebit.js';
@@ -25,6 +26,7 @@ export const BOT_COMMANDS = [
   { command: 'hong', description: 'bink sờ ton' },
   { command: 'soso', description: 'Quy đổi 1,000,000 oo → VNĐ' },
   { command: 'map', description: 'Chỉ số khu vực chợ lớn' },
+  { command: 'chart', description: 'Xem biểu đồ giá (soso, map, dam...)' },
   { command: 'help', description: 'Hướng dẫn & bàn phím nhanh' }
 ];
 
@@ -66,10 +68,13 @@ function getItemIconUrl(itemId) {
   return `https://maplestory.io/api/GMS/200/item/${itemId}/icon?resize=4`;
 }
 
-function makeRefreshKeyboard(refreshData, includeAllButton = true) {
+function makeRefreshKeyboard(refreshData, includeAllButton = true, chartData = null) {
   const kb = new InlineKeyboard().text('🔄 Làm mới', refreshData);
+  if (chartData) {
+    kb.text('📈 Chart', chartData);
+  }
   if (includeAllButton) {
-    kb.text('📊 Xem tất cả', 'refresh:check');
+    kb.text('📊 Tất cả', 'refresh:check');
   }
   return kb;
 }
@@ -192,7 +197,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
       const g = await getMesoCached();
       await ctx.reply(formatMesoCard(g), {
         parse_mode: 'HTML',
-        reply_markup: makeRefreshKeyboard('refresh:soso', true)
+        reply_markup: makeRefreshKeyboard('refresh:soso', true, 'chart:soso')
       });
     } catch (err) {
       await ctx.reply(`❌ Lỗi: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
@@ -205,7 +210,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
     try {
       const m = await getMapCached(targetMap);
       const caption = formatMapCard(m, arg ? m.mapName : shownMap);
-      const reply_markup = makeRefreshKeyboard('refresh:map', true);
+      const reply_markup = makeRefreshKeyboard('refresh:map', true, arg ? null : 'chart:map');
       if (!arg) {
         try {
           await ctx.replyWithPhoto(MAP_ICON_URL, { caption, parse_mode: 'HTML', reply_markup });
@@ -229,7 +234,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
     }
     const results = await Promise.allSettled(entry.itemIds.map(id => getItemCached(id)));
     const caption = formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels);
-    const reply_markup = makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true);
+    const reply_markup = makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true, `chart:alias:${aliasKey}`);
     const primaryId = entry.itemIds[0];
     try {
       await ctx.replyWithPhoto(getItemIconUrl(primaryId), {
@@ -243,6 +248,102 @@ export function createPriceBot(token, { serverless = false } = {}) {
         reply_markup,
         link_preview_options: { is_disabled: true }
       });
+    }
+  }
+
+  async function replyChart(ctx, target) {
+    const key = String(target || 'soso').trim().toLowerCase();
+    try {
+      if (key === 'soso' || key === 'meso') {
+        const g = await getMesoCached();
+        const chartUrl = buildCoinChartUrl({
+          title: 'SOSO (1M oo -> VND) · 7D',
+          points: g.history || [],
+          unit: 'VND'
+        });
+        if (!chartUrl) {
+          return ctx.reply('ℹ️ Chưa đủ dữ liệu để vẽ biểu đồ soso.');
+        }
+        return ctx.replyWithPhoto(chartUrl, {
+          caption: formatMesoCard(g),
+          parse_mode: 'HTML',
+          reply_markup: makeRefreshKeyboard('refresh:soso', true)
+        });
+      }
+
+      if (key === 'map' || key === 'cholon') {
+        const m = await getMapCached(config.mapName);
+        const shownMap = config.mapDisplayName || config.mapName;
+        const chartUrl = buildCoinChartUrl({
+          title: `${shownMap.toUpperCase()} · HOURLY`,
+          points: m.history || [],
+          unit: 'oo'
+        });
+        if (!chartUrl) {
+          return ctx.reply('ℹ️ Chưa đủ dữ liệu theo giờ để vẽ biểu đồ khu vực.');
+        }
+        return ctx.replyWithPhoto(chartUrl, {
+          caption: formatMapCard(m, shownMap),
+          parse_mode: 'HTML',
+          reply_markup: makeRefreshKeyboard('refresh:map', true)
+        });
+      }
+
+      const aliasKey = key.startsWith('alias:') ? key.slice('alias:'.length) : key;
+      const entry = config.aliases?.[aliasKey];
+      if (!entry?.itemIds?.length) {
+        return ctx.reply(
+          '⚠️ Dùng: <code>/chart soso</code>, <code>/chart map</code>, hoặc <code>/chart dam</code> / <code>lech</code> / <code>locloc</code> / <code>loc</code> / <code>hong</code>',
+          { parse_mode: 'HTML' }
+        );
+      }
+
+      const primaryId = entry.itemIds[0];
+      const [itemData, histRaw] = await Promise.all([
+        getItemCached(primaryId),
+        redisCmd('GET', 'mpl:item_hist').catch(() => null)
+      ]);
+      let points = Array.isArray(itemData.history) ? [...itemData.history] : [];
+      if (points.length < 3 && histRaw) {
+        try {
+          const stored = JSON.parse(histRaw);
+          if (Array.isArray(stored?.[primaryId]) && stored[primaryId].length > points.length) {
+            points = stored[primaryId];
+          }
+        } catch {}
+      }
+      if (points.length < 2 && typeof itemData.previousPrice === 'number' && itemData.previousPrice > 0) {
+        points = [
+          { time: new Date(Date.now() - 24 * 3600 * 1000).toISOString(), value: itemData.previousPrice },
+          { time: new Date().toISOString(), value: itemData.price }
+        ];
+      }
+
+      const label = config.itemLabels?.[primaryId] || entry.label;
+      const chartUrl = buildCoinChartUrl({
+        title: `${aliasKey.toUpperCase()} · ${label}`,
+        points,
+        unit: 'oo'
+      });
+      if (!chartUrl) {
+        return ctx.reply(`ℹ️ Đang tích lũy thêm mốc dữ liệu để vẽ chart cho <b>${escapeHtml(label)}</b>.`, {
+          parse_mode: 'HTML'
+        });
+      }
+      const caption = formatAliasCard(
+        aliasKey,
+        entry.label,
+        [{ status: 'fulfilled', value: itemData }],
+        [primaryId],
+        config.itemLabels
+      );
+      return ctx.replyWithPhoto(chartUrl, {
+        caption,
+        parse_mode: 'HTML',
+        reply_markup: makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true)
+      });
+    } catch (err) {
+      return ctx.reply(`❌ Lỗi vẽ biểu đồ: ${escapeHtml(err.message)}`, { parse_mode: 'HTML' });
     }
   }
 
@@ -312,6 +413,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
   bot.command(['check', 'gia'], replyCheck);
   bot.command(['meso', 'soso'], replyMesoPrice);
   bot.command('map', ctx => replyMapPrice(ctx, ctx.match?.trim() || ''));
+  bot.command('chart', ctx => replyChart(ctx, ctx.match?.trim() || 'soso'));
 
   for (const aliasKey of Object.keys(config.aliases || {})) {
     bot.command(aliasKey, ctx => replyAliasPrice(ctx, aliasKey));
@@ -414,11 +516,11 @@ export function createPriceBot(token, { serverless = false } = {}) {
         }
       } else if (action === 'soso') {
         const g = await getMesoCached(true);
-        await editCardMessage(ctx, formatMesoCard(g), makeRefreshKeyboard('refresh:soso', true));
+        await editCardMessage(ctx, formatMesoCard(g), makeRefreshKeyboard('refresh:soso', true, 'chart:soso'));
       } else if (action === 'map') {
         const m = await getMapCached(config.mapName, true);
         const shownMap = config.mapDisplayName || config.mapName;
-        await editCardMessage(ctx, formatMapCard(m, shownMap), makeRefreshKeyboard('refresh:map', true));
+        await editCardMessage(ctx, formatMapCard(m, shownMap), makeRefreshKeyboard('refresh:map', true, 'chart:map'));
       } else if (action.startsWith('alias:')) {
         const aliasKey = action.slice('alias:'.length);
         const entry = config.aliases?.[aliasKey];
@@ -427,7 +529,7 @@ export function createPriceBot(token, { serverless = false } = {}) {
           await editCardMessage(
             ctx,
             formatAliasCard(aliasKey, entry.label, results, entry.itemIds, config.itemLabels),
-            makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true)
+            makeRefreshKeyboard(`refresh:alias:${aliasKey}`, true, `chart:alias:${aliasKey}`)
           );
         }
       }
@@ -440,6 +542,12 @@ export function createPriceBot(token, { serverless = false } = {}) {
         await ctx.answerCallbackQuery({ text: '❌ Lỗi cập nhật, thử lại sau', show_alert: false });
       }
     }
+  });
+
+  bot.callbackQuery(/^chart:(.+)$/, async ctx => {
+    const target = ctx.match[1];
+    await ctx.answerCallbackQuery({ text: '📈 Đang vẽ biểu đồ...' }).catch(() => {});
+    await replyChart(ctx, target);
   });
 
   bot.on('message:text', async ctx => {
