@@ -1,4 +1,5 @@
 import { redisCmd } from '../src/redis.js';
+import { logActivityEvent } from '../src/logger.js';
 import { isAdminUser, verifyTelegramInitData } from '../src/telegram-auth.js';
 
 function readJsonBody(req) {
@@ -63,7 +64,17 @@ export default async function handler(req, res) {
       };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
-        redisCmd('SET', userKey, JSON.stringify(record))
+        redisCmd('SET', userKey, JSON.stringify(record)),
+        !prevProfile.lastSeenAt || Date.now() - Date.parse(prevProfile.lastSeenAt) > 120_000
+          ? logActivityEvent({
+              uid: user.id,
+              name: [user.first_name, user.last_name].filter(Boolean).join(' '),
+              username: user.username || prevProfile.username || null,
+              charName: record.characterName,
+              source: 'app',
+              action: 'app:open'
+            })
+          : Promise.resolve()
       ]);
       res.statusCode = 200;
       res.end(
@@ -97,7 +108,15 @@ export default async function handler(req, res) {
       const record = { profile, characterName, kpiTarget, dailyLogs, entries, updatedAt };
       await Promise.all([
         redisCmd('SADD', 'mpl:users', String(user.id)),
-        redisCmd('SET', userKey, JSON.stringify(record))
+        redisCmd('SET', userKey, JSON.stringify(record)),
+        logActivityEvent({
+          uid: user.id,
+          name: [user.first_name, user.last_name].filter(Boolean).join(' '),
+          username: user.username || prevProfile.username || null,
+          charName: record.characterName,
+          source: 'app',
+          action: 'app:save'
+        })
       ]);
 
       res.statusCode = 200;

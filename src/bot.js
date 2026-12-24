@@ -1,6 +1,7 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import { loadConfig, saveConfig } from './config.js';
 import { redisCmd } from './redis.js';
+import { logActivityEvent } from './logger.js';
 import { buildCoinChartUrl } from './chart.js';
 import { fetchItemChartPrice, parseItemId, searchItemChart } from './scrapers/itemchart.js';
 import { fetchMashopMapPrice } from './scrapers/mashop.js';
@@ -527,7 +528,15 @@ export function createPriceBot(token, { serverless = false } = {}) {
           };
           await Promise.all([
             redisCmd('SADD', 'mpl:users', String(u.id)),
-            redisCmd('SET', userKey, JSON.stringify(record))
+            redisCmd('SET', userKey, JSON.stringify(record)),
+            logActivityEvent({
+              uid: u.id,
+              name: [u.first_name, u.last_name].filter(Boolean).join(' '),
+              username: u.username || prevProfile.username || null,
+              charName: existing?.characterName || '',
+              source: 'bot',
+              action: cmdText || 'interaction'
+            })
           ]);
         } catch (err) {
           console.error('Bot user tracking error:', err.message);

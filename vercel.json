@@ -11,6 +11,9 @@
     },
     "api/admin.js": {
       "maxDuration": 15
+    },
+    "api/dashboard.js": {
+      "maxDuration": 15
     }
   }
 }
